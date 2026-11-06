@@ -787,6 +787,7 @@ func TestFeatThemes(t *testing.T) {
 		{themeQoder, false, "qoder-light"}, {themeQoder, true, "qoder-dark"},
 		{themeGrokBot, false, "grokbot-light"}, {themeGrokBot, true, "grokbot-dark"},
 		{themeCursor, false, "cursor-light"}, {themeCursor, true, "cursor-dark"},
+		{themeIslandsDark, true, "islandsdark"},
 		{themePurpleGold, true, "purplegold"},
 		{themePumpkin, true, "pumpkin"}, {themeWitchsBrew, true, "witchsbrew"}, {themeBloodMoon, true, "bloodmoon"},
 	} {

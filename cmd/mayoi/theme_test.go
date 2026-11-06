@@ -85,6 +85,24 @@ func TestPurpleGoldTheme(t *testing.T) {
 	}
 }
 
+// Islands Dark is always dark, whatever the appearance, after PyCharm's
+// Islands, without rain or a character.
+func TestIslandsDarkTheme(t *testing.T) {
+	if paletteFor(themeIslandsDark, false) != islandsDarkPal || paletteFor(themeIslandsDark, true) != islandsDarkPal {
+		t.Error("Islands Dark follows the window's light or dark")
+	}
+	if themeSource(themeIslandsDark, "light") != mygo.ThemeDark || themeSource(themeIslandsDark, "") != mygo.ThemeDark {
+		t.Error("the native window is not dark under Islands Dark")
+	}
+	if themeMascotOf(themeIslandsDark) != nil {
+		t.Error("Islands Dark has a character")
+	}
+	hs := themeHarness(t, themeIslandsDark, false)
+	if hs.a.pal != islandsDarkPal || hs.a.rain.moving {
+		t.Error("a light window is not in Islands Dark, without rain")
+	}
+}
+
 // The Halloween themes are always dark, whatever the appearance, without
 // rain, each with its character.
 func TestHalloweenThemes(t *testing.T) {
@@ -273,7 +291,7 @@ func TestQoderTheme(t *testing.T) {
 			}
 		}
 	}
-	for name, p := range map[string]*palette{"Mayoi": lightPal, "Matrix": matrixPal, "Claude": claudeDarkPal, "Cursor": cursorLightPal, "Purple Gold": purpleGoldPal} {
+	for name, p := range map[string]*palette{"Mayoi": lightPal, "Matrix": matrixPal, "Claude": claudeDarkPal, "Cursor": cursorLightPal, "Islands Dark": islandsDarkPal, "Purple Gold": purpleGoldPal} {
 		if p.card != 0 || p.sentence || p.strip != p.chrome || p.hairline().A == 0 {
 			t.Errorf("%s is laid out as Qoder", name)
 		}
@@ -598,7 +616,7 @@ func TestThemeMenu(t *testing.T) {
 func TestButtonContrast(t *testing.T) {
 	pals := map[string]*palette{"light": lightPal, "dark": darkPal, "matrix": matrixPal, "claude light": claudeLightPal, "claude dark": claudeDarkPal,
 		"qoder light": qoderLightPal, "qoder dark": qoderDarkPal, "grok bot light": grokBotLightPal, "grok bot dark": grokBotDarkPal,
-		"cursor light": cursorLightPal, "cursor dark": cursorDarkPal, "purple gold": purpleGoldPal,
+		"cursor light": cursorLightPal, "cursor dark": cursorDarkPal, "islands dark": islandsDarkPal, "purple gold": purpleGoldPal,
 		"jack-o'-lantern": pumpkinPal, "witch's brew": witchsBrewPal, "blood moon": bloodMoonPal}
 	for name, p := range pals {
 		for _, pair := range []struct {
@@ -625,7 +643,7 @@ func TestButtonContrast(t *testing.T) {
 func TestStatusTextContrast(t *testing.T) {
 	pals := map[string]*palette{"light": lightPal, "dark": darkPal, "matrix": matrixPal, "claude light": claudeLightPal, "claude dark": claudeDarkPal,
 		"qoder light": qoderLightPal, "qoder dark": qoderDarkPal, "grok bot light": grokBotLightPal, "grok bot dark": grokBotDarkPal,
-		"cursor light": cursorLightPal, "cursor dark": cursorDarkPal, "purple gold": purpleGoldPal,
+		"cursor light": cursorLightPal, "cursor dark": cursorDarkPal, "islands dark": islandsDarkPal, "purple gold": purpleGoldPal,
 		"jack-o'-lantern": pumpkinPal, "witch's brew": witchsBrewPal, "blood moon": bloodMoonPal}
 	for name, p := range pals {
 		for what, fg := range map[string]ui.Color{"modified": p.modifiedFg, "added": p.addedFg, "removed": p.removedFg, "danger": p.dangerFg} {

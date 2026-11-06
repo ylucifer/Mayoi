@@ -812,6 +812,16 @@ func (msgs Messages) ThemeAboutGrokBot() string {
 	return Catalog.Format(msgs.locale, "themeAboutGrokBot", nil)
 }
 
+// ThemeAboutIslandsDark says "PyCharm's Islands: dark islands on a charcoal frame"
+// in the language the app shows.
+func ThemeAboutIslandsDark() string { return In(i18n.Locale()).ThemeAboutIslandsDark() }
+
+// ThemeAboutIslandsDark says "PyCharm's Islands: dark islands on a charcoal frame"
+// in the language of msgs.
+func (msgs Messages) ThemeAboutIslandsDark() string {
+	return Catalog.Format(msgs.locale, "themeAboutIslandsDark", nil)
+}
+
 // ThemeAboutMatrix says "Green code in steel, with the White Rabbit"
 // in the language the app shows.
 func ThemeAboutMatrix() string { return In(i18n.Locale()).ThemeAboutMatrix() }
@@ -3384,6 +3394,16 @@ func CmdViewThemeMatrix() string { return In(i18n.Locale()).CmdViewThemeMatrix()
 // in the language of msgs.
 func (msgs Messages) CmdViewThemeMatrix() string {
 	return Catalog.Format(msgs.locale, "cmdViewThemeMatrix", nil)
+}
+
+// CmdViewThemeIslandsDark says "Islands Dark"
+// in the language the app shows.
+func CmdViewThemeIslandsDark() string { return In(i18n.Locale()).CmdViewThemeIslandsDark() }
+
+// CmdViewThemeIslandsDark says "Islands Dark"
+// in the language of msgs.
+func (msgs Messages) CmdViewThemeIslandsDark() string {
+	return Catalog.Format(msgs.locale, "cmdViewThemeIslandsDark", nil)
 }
 
 // CmdViewThemePurpleGold says "Purple Gold"
@@ -13834,11 +13854,11 @@ func (msgs Messages) PrefTitleTheme() string {
 	return Catalog.Format(msgs.locale, "prefTitleTheme", nil)
 }
 
-// PrefDescTheme says "The colors of every window. The Matrix, Purple Gold and the Halloween themes are always dark."
+// PrefDescTheme says "The colors of every window. The Matrix, Islands Dark, Purple Gold and the Halloween themes are always dark."
 // in the language the app shows.
 func PrefDescTheme() string { return In(i18n.Locale()).PrefDescTheme() }
 
-// PrefDescTheme says "The colors of every window. The Matrix, Purple Gold and the Halloween themes are always dark."
+// PrefDescTheme says "The colors of every window. The Matrix, Islands Dark, Purple Gold and the Halloween themes are always dark."
 // in the language of msgs.
 func (msgs Messages) PrefDescTheme() string {
 	return Catalog.Format(msgs.locale, "prefDescTheme", nil)
@@ -14868,6 +14888,16 @@ func PrefOptThemeCursor() string { return In(i18n.Locale()).PrefOptThemeCursor()
 // in the language of msgs.
 func (msgs Messages) PrefOptThemeCursor() string {
 	return Catalog.Format(msgs.locale, "prefOptThemeCursor", nil)
+}
+
+// PrefOptThemeIslandsdark says "Islands Dark"
+// in the language the app shows.
+func PrefOptThemeIslandsdark() string { return In(i18n.Locale()).PrefOptThemeIslandsdark() }
+
+// PrefOptThemeIslandsdark says "Islands Dark"
+// in the language of msgs.
+func (msgs Messages) PrefOptThemeIslandsdark() string {
+	return Catalog.Format(msgs.locale, "prefOptThemeIslandsdark", nil)
 }
 
 // PrefOptThemePurplegold says "Purple Gold"

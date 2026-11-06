@@ -5,6 +5,7 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- The new **Islands Dark** theme, after PyCharm's Islands: dark islands on a charcoal frame, always dark.
 - On Windows, lines starting with tabs, like Go code, keep their indent, at four columns a tab.
 - A folder opened through a junction, as `mklink /j` makes, indexes its definitions instead of showing `Index unsupported`.
 - A project's `.dart_tool` folder is left out of the file index and the definitions index, which keeps a Flutter project's walk from stalling on its build artifacts.

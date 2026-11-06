@@ -818,7 +818,8 @@ func TestShotMarkdown(t *testing.T) {
 		dark        bool
 	}{
 		{"light", "", false}, {"dark", "", true}, {"matrix", themeMatrix, true}, {"claude", themeClaude, true}, {"qoder", themeQoder, false},
-		{"grokbot", themeGrokBot, true}, {"cursor", themeCursor, false}, {"purplegold", themePurpleGold, true},
+		{"grokbot", themeGrokBot, true}, {"cursor", themeCursor, false}, {"islandsdark", themeIslandsDark, true},
+		{"purplegold", themePurpleGold, true},
 		{"pumpkin", themePumpkin, true}, {"witchsbrew", themeWitchsBrew, true}, {"bloodmoon", themeBloodMoon, true},
 	} {
 		hs := newHarness(t, theme.dark)
@@ -1067,7 +1068,7 @@ func TestMarkdownInlineStyles(t *testing.T) {
 	a := hs.a
 	a.settings.FontWeight = 500
 	a.settings.FontFeatures = []string{"calt=0", "ss01"}
-	for _, theme := range []string{"", themeMatrix, themeClaude, themeQoder, themeGrokBot, themeCursor, themePurpleGold, themePumpkin, themeWitchsBrew, themeBloodMoon} {
+	for _, theme := range []string{"", themeMatrix, themeClaude, themeQoder, themeGrokBot, themeCursor, themeIslandsDark, themePurpleGold, themePumpkin, themeWitchsBrew, themeBloodMoon} {
 		for _, dark := range []bool{false, true} {
 			a.pal = paletteFor(theme, dark)
 			p := a.pal
