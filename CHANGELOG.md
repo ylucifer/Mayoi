@@ -5,6 +5,13 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- On Windows and Linux, Go to File takes `Ctrl+Shift+N` and Find Action `Ctrl+Shift+A`, as IDEA's Windows keymap has.
+- Replace takes `Ctrl+R`, Replace in Files `Ctrl+Shift+R` and Open Recent `Ctrl+E` on Windows and Linux.
+- Delete Line takes `Ctrl+Y` and Close Editor `Ctrl+F4` on Windows and Linux, as IDEA's Windows keymap.
+- New File takes `Alt+Insert`, the terminal `Alt+F12`, Commit `Ctrl+K` and Pull `Ctrl+T` on Windows and Linux.
+- Copy Path takes `Ctrl+Shift+C` on Windows and Linux, `⌘⇧C` on Mac, as IDEA's copy-path key.
+- Moving a line takes `Alt+Shift+Up` / `Alt+Shift+Down` and duplicating one `Ctrl+D`, `⌘D` on Mac, as IDEA has them.
+- Inserting a line below also takes `Shift+Enter`, and Redo no longer takes `Ctrl+Y` on Windows and Linux.
 - The new **Islands Dark** theme, after PyCharm's Islands: dark islands on a charcoal frame, always dark.
 - On Windows, lines starting with tabs, like Go code, keep their indent, at four columns a tab.
 - A folder opened through a junction, as `mklink /j` makes, indexes its definitions instead of showing `Index unsupported`.

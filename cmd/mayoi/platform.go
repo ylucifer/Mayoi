@@ -20,16 +20,28 @@ var hostOS = runtime.GOOS
 func macKeys() bool { return hostOS == "darwin" }
 
 // otherAccels are the shortcuts of commands on Windows and Linux where
-// they are not macOS's with Control for Command: VS Code's, "" for none.
-// Control and Alt together are AltGr there, which types text.
+// they are not macOS's with Control for Command: IDEA's Windows keymap,
+// as OpenIDEA's intellij-windows.ts has it, "" for none. Control and Alt
+// together are AltGr there, which types text.
 var otherAccels = map[string]string{
 	"edit.findNext":         "F3",
 	"edit.findPrev":         "Shift+F3",
-	"edit.replace":          "Ctrl+H",
 	"file.saveAll":          "",
 	"file.openFolderWindow": "",
 	"view.nextColumn":       "",
 	"view.prevColumn":       "",
+	"file.newWindow":        "",
+
+	// IDEA's Windows keymap:
+	"file.new":            "Alt+Insert",
+	"file.openRecent":     "Ctrl+E",
+	"file.close":          "Ctrl+F4",
+	"edit.replace":        "Ctrl+R",
+	"edit.replaceInFiles": "Ctrl+Shift+R",
+	"sel.deleteLine":      "Ctrl+Y",
+	"go.quickOpen":        "Ctrl+Shift+N",
+	"go.commands":         "Ctrl+Shift+A",
+	"view.terminal":       "Alt+F12",
 }
 
 // platformAccel is a command's accelerator on the system: on Windows and

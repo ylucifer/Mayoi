@@ -55,8 +55,8 @@ func commandGroup(t locales.Messages, id string) string {
 // takes itself, which their menu items leave out, for the palette to show.
 var viewKeys = map[string]string{
 	"edit.undo": "CmdOrCtrl+Z", "edit.redo": "Shift+CmdOrCtrl+Z",
-	"sel.moveUp": "Alt+Up", "sel.moveDown": "Alt+Down",
-	"sel.copyUp": "Shift+Alt+Up", "sel.copyDown": "Shift+Alt+Down",
+	"sel.moveUp": "Alt+Shift+Up", "sel.moveDown": "Alt+Shift+Down",
+	"sel.copyDown":  "CmdOrCtrl+D",
 	"sel.lineBelow": "CmdOrCtrl+Enter", "sel.lineAbove": "Shift+CmdOrCtrl+Enter",
 	"file.openRecent": "Ctrl+R",
 }

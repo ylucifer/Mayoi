@@ -79,7 +79,9 @@ func TestShortcutsDoNotCollide(t *testing.T) {
 					taken[keymap.Stroke{Mods: ui.Alt, Key: k}] = "a tab"
 				}
 			}
-			taken[keymap.Stroke{Mods: ui.Ctrl, Key: ui.KeyR}] = "file.openRecent"
+			if goos == "darwin" {
+				taken[keymap.Stroke{Mods: ui.Ctrl, Key: ui.KeyR}] = "file.openRecent"
+			}
 			for _, cmd := range a.commands() {
 				accel := cmd.accel
 				if goos == "darwin" {
@@ -112,9 +114,10 @@ func TestWindowsKeyHints(t *testing.T) {
 	a := newApp(&fakeHost{}, settings.Default(), settings.Default().NewWindow())
 	t.Cleanup(a.shutdown)
 	for id, want := range map[string]string{
-		"go.commands": "Ctrl+Shift+P", "edit.findNext": "F3", "edit.findPrev": "Shift+F3",
-		"edit.replace": "Ctrl+H", "go.line": "Ctrl+G", "view.scm": "Ctrl+Shift+G", "file.saveAll": "",
-		"view.terminal": "Ctrl+`", "edit.redo": "Ctrl+Shift+Z",
+		"go.commands": "Ctrl+Shift+A", "edit.findNext": "F3", "edit.findPrev": "Shift+F3",
+		"edit.replace": "Ctrl+R", "go.line": "Ctrl+G", "view.scm": "Ctrl+Shift+G", "file.saveAll": "",
+		"view.terminal": "Alt+F12", "edit.redo": "Ctrl+Shift+Z", "sel.deleteLine": "Ctrl+Y",
+		"go.quickOpen": "Ctrl+Shift+N", "file.close": "Ctrl+F4", "file.new": "Alt+Insert",
 	} {
 		if got := a.keyHint(id); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)

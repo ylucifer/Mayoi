@@ -555,11 +555,12 @@ func (a *app) editorKey(d *editor, ev ui.InputEvent) bool {
 		switch {
 		case ev.Key == ui.KeyX && ev.Mods == ui.Cmd,
 			ev.Key == ui.KeyTab && (ev.Mods == 0 || ev.Mods == ui.Shift),
-			ev.Key == ui.KeyEnter && ev.Mods == 0,
+			ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Shift),
 			ev.Key == ui.KeyEnter && (ev.Mods == ui.Cmd || ev.Mods == ui.Cmd|ui.Shift),
 			ev.Key == ui.KeyZ && (ev.Mods == ui.Cmd || ev.Mods == ui.Cmd|ui.Shift),
-			ev.Key == ui.KeyY && ev.Mods == ui.Ctrl && ui.Cmd == ui.Ctrl,
-			(ev.Key == ui.KeyUp || ev.Key == ui.KeyDown) && (ev.Mods == ui.Alt || ev.Mods == ui.Alt|ui.Shift):
+			ev.Key == ui.KeyD && ev.Mods == ui.Cmd,
+			ev.Key == ui.KeyUp && ev.Mods == ui.Alt|ui.Shift,
+			ev.Key == ui.KeyDown && ev.Mods == ui.Alt|ui.Shift:
 			return true
 		}
 	}
@@ -582,20 +583,17 @@ func (a *app) editorKey(d *editor, ev ui.InputEvent) bool {
 		cmd = func(d *editor) { tab(d, outdent) }
 	case ev.Key == ui.KeyEnter && m == 0:
 		cmd = newline
-	case ev.Key == ui.KeyEnter && (m == cmdKey || m == cmdKey|ui.Shift):
-		above := m&ui.Shift != 0
+	case ev.Key == ui.KeyEnter && (m == cmdKey || m == cmdKey|ui.Shift || m == ui.Shift):
+		above := m == cmdKey|ui.Shift
 		cmd = func(d *editor) { insertLine(d, above) }
 	case ev.Key == ui.KeyZ && m == cmdKey:
 		cmd = func(d *editor) { d.undo() }
-	case ev.Key == ui.KeyZ && m == cmdKey|ui.Shift, ev.Key == ui.KeyY && m == ui.Ctrl && cmdKey == ui.Ctrl:
+	case ev.Key == ui.KeyZ && m == cmdKey|ui.Shift:
 		cmd = func(d *editor) { d.redo() }
-	case (ev.Key == ui.KeyUp || ev.Key == ui.KeyDown) && (m == ui.Alt || m == ui.Alt|ui.Shift):
-		down := ev.Key == ui.KeyDown
-		if m&ui.Shift != 0 {
-			cmd = func(d *editor) { copyLines(d, down) }
-		} else {
-			cmd = func(d *editor) { moveLines(d, down) }
-		}
+	case ev.Key == ui.KeyD && m == cmdKey:
+		cmd = func(d *editor) { copyLines(d, true) }
+	case (ev.Key == ui.KeyUp || ev.Key == ui.KeyDown) && m == ui.Alt|ui.Shift:
+		cmd = func(d *editor) { moveLines(d, ev.Key == ui.KeyDown) }
 	case ev.Key == ui.KeyHome && (m == 0 || m == ui.Shift),
 		ev.Key == ui.KeyLeft && cmdKey == ui.Super && (m == ui.Super || m == ui.Super|ui.Shift):
 		extend := m&ui.Shift != 0

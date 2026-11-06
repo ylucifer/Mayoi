@@ -52,7 +52,7 @@ func (a *app) commandsIn(t locales.Messages) []command {
 		{"file.keybindings", t.CmdFileKeybindings(), "", func() { a.host.showSettings(prefsShortcuts, "") }},
 		{"file.keybindingsJSON", t.CmdFileKeybindingsJSON(), "", a.openKeybindings},
 		{"file.folderSettings", t.CmdFileFolderSettings(), "", a.openFolderSettings},
-		{"file.copyPath", t.CmdFileCopyPath(), "", func() { a.copyActivePath(false) }},
+		{"file.copyPath", t.CmdFileCopyPath(), "CmdOrCtrl+Shift+C", func() { a.copyActivePath(false) }},
 		{"file.copyRelativePath", t.CmdFileCopyRelativePath(), "", func() { a.copyActivePath(true) }},
 		{"file.reveal", revealActiveLabel(t), "", a.revealActive},
 		{"file.rename", t.CmdFileRename(), "", a.renameActive},
@@ -75,11 +75,11 @@ func (a *app) commandsIn(t locales.Messages) []command {
 		{"edit.cut", t.CmdEditCut(), "CmdOrCtrl+X", a.editActive(a.cut)},
 		{"edit.selectAll", t.CmdEditSelectAll(), "CmdOrCtrl+A", a.editActive(selectAll)},
 		{"edit.find", t.CmdEditFind(), "CmdOrCtrl+F", func() { a.openFind(false) }},
-		{"edit.replace", t.CmdEditReplace(), "Alt+CmdOrCtrl+F", func() { a.openFind(true) }},
+		{"edit.replace", t.CmdEditReplace(), "CmdOrCtrl+R", func() { a.openFind(true) }},
 		{"edit.findNext", t.CmdEditFindNext(), "CmdOrCtrl+G", func() { a.findStep(1) }},
 		{"edit.findPrev", t.CmdEditFindPrev(), "Shift+CmdOrCtrl+G", func() { a.findStep(-1) }},
 		{"edit.findInFiles", t.CmdEditFindInFiles(), "Shift+CmdOrCtrl+F", func() { a.showSearch(false) }},
-		{"edit.replaceInFiles", t.CmdEditReplaceInFiles(), "Shift+CmdOrCtrl+H", func() { a.showSearch(true) }},
+		{"edit.replaceInFiles", t.CmdEditReplaceInFiles(), "Shift+CmdOrCtrl+R", func() { a.showSearch(true) }},
 		{"sel.comment", t.CmdSelComment(), "CmdOrCtrl+/", a.editActive(toggleComment)},
 		{"sel.indent", t.CmdSelIndent(), "CmdOrCtrl+]", a.editActive(func(d *editor) { indentLines(d, false) })},
 		{"sel.outdent", t.CmdSelOutdent(), "CmdOrCtrl+[", a.editActive(func(d *editor) { indentLines(d, true) })},
@@ -115,7 +115,7 @@ func (a *app) commandsIn(t locales.Messages) []command {
 		{"view.compactFolders", t.CmdViewCompactFolders(), "", a.toggleCompactFolders},
 		{"view.search", t.CmdViewSearch(), "", func() { a.showSearch(false) }},
 		{"view.scm", t.CmdViewScm(), "Ctrl+Shift+G", a.showSourceControl},
-		{"git.commit", t.CmdGitCommit(), "", func() { a.commit(false) }},
+		{"git.commit", t.CmdGitCommit(), "CmdOrCtrl+K", func() { a.commit(false) }},
 		{"git.commitPush", t.CmdGitCommitPush(), "", func() { a.commit(true) }},
 		{"git.amend", t.CmdGitAmend(), "", func() { a.showSourceControl(); a.startAmend() }},
 		{"git.writeMessage", t.CmdGitWriteMessage(), "", func() { a.showSourceControl(); a.writeMessage() }},
@@ -159,7 +159,7 @@ func (a *app) commandsIn(t locales.Messages) []command {
 		{"git.openFileOnRemote", t.CmdGitOpenFileOnRemote(), "", func() { a.activeFileOnRemote(false) }},
 		{"git.copyPermalink", t.CmdGitCopyPermalink(), "", func() { a.activeFileOnRemote(true) }},
 		{"git.fetch", t.CmdGitFetch(), "", a.fetch},
-		{"git.pull", t.CmdGitPull(), "", a.pull},
+		{"git.pull", t.CmdGitPull(), "CmdOrCtrl+T", a.pull},
 		{"git.push", t.CmdGitPush(), "", a.push},
 		{"git.refresh", t.CmdGitRefresh(), "", a.gitChanged},
 		{"review.comment", t.CmdReviewComment(), "Shift+CmdOrCtrl+M", a.addReviewComment},
@@ -697,9 +697,11 @@ func (a *app) terminalFocused(c *ui.Context) bool {
 
 // shortcuts are the keys the view takes itself.
 func (a *app) shortcuts(c *ui.Context) {
-	// ⌃R, unless a terminal has the keyboard: shells search their history
-	// with it. Vim's normal mode redoes with it.
-	if !a.terminalFocused(c) && !a.vimTakesCtrl(c) && !a.keyBound(ui.Ctrl, ui.KeyR) && c.Shortcut(ui.Ctrl, ui.KeyR) {
+	// ⌃R on macOS, unless a terminal has the keyboard: shells search their
+	// history with it. Vim's normal mode redoes with it. On Windows and
+	// Linux, Recent Files is Ctrl+E, of IDEA's Windows keymap, which the
+	// menus' keys take instead.
+	if macKeys() && !a.terminalFocused(c) && !a.vimTakesCtrl(c) && !a.keyBound(ui.Ctrl, ui.KeyR) && c.Shortcut(ui.Ctrl, ui.KeyR) {
 		a.openRecentPicker()
 	}
 	// ⌘1…9, Alt+1…9 on Windows and Linux, shows a tab of the column, as in

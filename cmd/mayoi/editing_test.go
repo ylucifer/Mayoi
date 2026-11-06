@@ -250,13 +250,13 @@ func TestLineCommands(t *testing.T) {
 	hs, d := editHarness(t, "a.go", "a()\nb()\nc()\n")
 	a := hs.a
 	hs.place(d, 4, 4)
-	hs.key(ui.Alt, ui.KeyDown)
+	hs.key(ui.Alt|ui.Shift, ui.KeyDown)
 	expectText(t, d, "a()\nc()\nb()\n")
 	expectSel(t, d, 8, 8)
-	hs.key(ui.Alt, ui.KeyUp)
-	hs.key(ui.Alt, ui.KeyUp)
+	hs.key(ui.Alt|ui.Shift, ui.KeyUp)
+	hs.key(ui.Alt|ui.Shift, ui.KeyUp)
 	expectText(t, d, "b()\na()\nc()\n")
-	hs.key(ui.Alt|ui.Shift, ui.KeyDown)
+	hs.key(ui.Cmd, ui.KeyD)
 	expectText(t, d, "b()\nb()\na()\nc()\n")
 	expectSel(t, d, 4, 4)
 
@@ -770,8 +770,8 @@ func TestEditsAtTheEdgeScrollALine(t *testing.T) {
 	}{
 		{"Enter", 0, ui.KeyEnter},
 		{"Enter", 0, ui.KeyEnter},
-		{"move line down", ui.Alt, ui.KeyDown},
-		{"copy line down", ui.Alt | ui.Shift, ui.KeyDown},
+		{"move line down", ui.Alt | ui.Shift, ui.KeyDown},
+		{"copy line down", ui.Cmd, ui.KeyD},
 	} {
 		y := d.vscroll.Y
 		tt.Key(key.mods, key.key)
@@ -787,7 +787,7 @@ func TestEditsAtTheEdgeScrollALine(t *testing.T) {
 	hs.place(d, s, s)
 	for range 4 {
 		y := d.vscroll.Y
-		tt.Key(ui.Alt, ui.KeyUp)
+		tt.Key(ui.Alt|ui.Shift, ui.KeyUp)
 		hs.settle()
 		if got := caretY(); got > box.Y+3*a.font.lineH || y-d.vscroll.Y > 2*a.font.lineH {
 			t.Errorf("move line up at the top: caret at y %v, scrolled from %v to %v", got, y, d.vscroll.Y)
