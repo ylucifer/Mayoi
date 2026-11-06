@@ -587,7 +587,7 @@ func (a *app) mergePane(c *ui.Context, v *mergeView, k int, label, tip string) {
 				Label(label).Tooltip(tip)
 			if k == 1 {
 				vimKeys := a.prefs().Vim && v.ed.vim.mode != vimInsert
-				area.ReadOnly(vimKeys || a.chording() || v.ed.locked())
+				area.ReadOnly(vimKeys || a.chording() || v.ed.locked() || !a.writable())
 				a.takeKeys(area, placeEditor, func(ev ui.InputEvent) bool {
 					if ev.Kind == ui.InputScroll && max(ev.DX, -ev.DX) > max(ev.DY, -ev.DY) {
 						// A sideways swipe, or a mouse's Shift+wheel,

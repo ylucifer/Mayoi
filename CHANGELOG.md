@@ -6,9 +6,28 @@ needs a `## <version>` section here, or its build fails.
 ## Unreleased
 
 - On Windows, lines starting with tabs, like Go code, keep their indent, at four columns a tab.
+- A folder opened through a junction, as `mklink /j` makes, indexes its definitions instead of showing `Index unsupported`.
+- A project's `.dart_tool` folder is left out of the file index and the definitions index, which keeps a Flutter project's walk from stalling on its build artifacts.
 
 ## 0.18.0
 
+- In the explorer, a `.js` file beside a `.ts` or `.tsx` of the same name folds under it, hidden until its row opens.
+- Revealing a folded file in the explorer, as by opening it, opens the row it folds under.
+- A `Ctrl`-click, `Cmd` on Mac, on a word of a code file jumps to where it is declared, in its file or across the project: functions, methods, types, and of Go, JavaScript, TypeScript, Python and Rust also the variables, constants and fields.
+- While the `Ctrl` keys are held, a word the pointer is on that has a declaration underlines in the theme's accent, and the pointer turns to a hand.
+- The status bar keeps the definitions index in view: `Indexing N files…` while it walks the project, the memory it holds once done, or `Index unsupported` when the project has no files it reads.
+- The index gives the parser's arenas back after each batch of files, which keeps a walked project from holding hundreds of megabytes the collector cannot reach.
+- When declarations share a name, the one nearest wins, and one in TypeScript outranks the one in JavaScript beside it.
+- A jump lands with the name selected and its line lit.
+- A `Ctrl`-click on a note still follows wiki links as `Cmd`-click did.
+
+- The window is laid out as IDEA's new UI is: a main toolbar, a tool window stripe at each side and a 30-point status bar.
+- The main toolbar holds the menu, the project and its branch at the left, a search box at the middle and commands, settings and theme at the right.
+- The toolbar's switch at the top right turns a project's files writable; by default Mayoi opens read-only for review.
+- A read-only project takes no typing, replacing, or making, renaming or deleting of files, while finding, the diffs and Git still work.
+- The explorer, the search and the source control open from the left stripe's buttons, as IDEA's stripes lay them out.
+- The terminal's entry sits at the foot of the stripe of the side it docks at, past a divider, as IDEA's bottom tool windows do.
+- The sidebar's header is a tool window's title, and its view switches are the stripe's buttons.
 - AI commit messages no longer send the contents of new secret files like `.env` or keys, only their names.
 - With the `"hc"` backend, `terminalBackendHcPath` finds hc before `PATH` and `~/.local/bin`.
 - With the `"hc"` backend, `terminalBackendHcEnv` passes `KEY=value` variables to hc's commands.

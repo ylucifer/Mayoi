@@ -9152,6 +9152,16 @@ func (msgs Messages) RailUntitled() string {
 	return Catalog.Format(msgs.locale, "railUntitled", nil)
 }
 
+// ReadOnlyHint says "This project is read-only. Turn on writable at the top right to edit."
+// in the language the app shows.
+func ReadOnlyHint() string { return In(i18n.Locale()).ReadOnlyHint() }
+
+// ReadOnlyHint says "This project is read-only. Turn on writable at the top right to edit."
+// in the language of msgs.
+func (msgs Messages) ReadOnlyHint() string {
+	return Catalog.Format(msgs.locale, "readOnlyHint", nil)
+}
+
 // RebaseButton says "Rebase"
 // in the language the app shows.
 func RebaseButton() string { return In(i18n.Locale()).RebaseButton() }
@@ -13144,6 +13154,26 @@ func (msgs Messages) WorktreeTypeToCreate() string {
 	return Catalog.Format(msgs.locale, "worktreeTypeToCreate", nil)
 }
 
+// WritableOff says "Read-only — click to make it writable"
+// in the language the app shows.
+func WritableOff() string { return In(i18n.Locale()).WritableOff() }
+
+// WritableOff says "Read-only — click to make it writable"
+// in the language of msgs.
+func (msgs Messages) WritableOff() string {
+	return Catalog.Format(msgs.locale, "writableOff", nil)
+}
+
+// WritableOn says "Writable — click to make it read-only"
+// in the language the app shows.
+func WritableOn() string { return In(i18n.Locale()).WritableOn() }
+
+// WritableOn says "Writable — click to make it read-only"
+// in the language of msgs.
+func (msgs Messages) WritableOn() string {
+	return Catalog.Format(msgs.locale, "writableOn", nil)
+}
+
 // WriteMessageFirst says "Write a commit message first."
 // in the language the app shows.
 func WriteMessageFirst() string { return In(i18n.Locale()).WriteMessageFirst() }
@@ -14096,6 +14126,26 @@ func PrefDescWordWrap() string { return In(i18n.Locale()).PrefDescWordWrap() }
 // in the language of msgs.
 func (msgs Messages) PrefDescWordWrap() string {
 	return Catalog.Format(msgs.locale, "prefDescWordWrap", nil)
+}
+
+// PrefTitleWritable says "Writable"
+// in the language the app shows.
+func PrefTitleWritable() string { return In(i18n.Locale()).PrefTitleWritable() }
+
+// PrefTitleWritable says "Writable"
+// in the language of msgs.
+func (msgs Messages) PrefTitleWritable() string {
+	return Catalog.Format(msgs.locale, "prefTitleWritable", nil)
+}
+
+// PrefDescWritable says "Lets the files of this project be edited by hand. Without it Mayoi opens the project read-only, for reading and review."
+// in the language the app shows.
+func PrefDescWritable() string { return In(i18n.Locale()).PrefDescWritable() }
+
+// PrefDescWritable says "Lets the files of this project be edited by hand. Without it Mayoi opens the project read-only, for reading and review."
+// in the language of msgs.
+func (msgs Messages) PrefDescWritable() string {
+	return Catalog.Format(msgs.locale, "prefDescWritable", nil)
 }
 
 // PrefTitleEditorAgentContext says "Collect Agent Context"

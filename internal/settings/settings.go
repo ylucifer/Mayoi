@@ -117,6 +117,12 @@ type Prefs struct {
 	// AutoSave saves changed files a moment after an edit, and as the
 	// keyboard leaves them.
 	AutoSave bool `json:"autoSave"`
+	// Writable is what lets the person edit the files of a project. It
+	// is false, so Mayoi opens read-only for reading and review, and
+	// only the projects whose file of preferences turns it on take
+	// edits. The switch of the toolbar writes it to the project's own
+	// .mayoi/settings.json.
+	Writable bool `json:"writable,omitempty"`
 	// WordWrap wraps long lines at the edge of the editor, rather than
 	// scrolling sideways to them. A tab may choose otherwise, until this
 	// changes: Settings.WrapGen counts its changes.
@@ -978,7 +984,7 @@ func (s *Settings) OnPrefsWritten(fn func()) {
 // projects on the rail, by folders of this machine, and the hc to run
 // with its environment, which may hold secrets and runs as a terminal
 // opens.
-var unsynced = []string{"scmRepositoryOpen", "scmRemotes", "syncIgnored", "projectTabStyle", "terminalBackendHcPath", "terminalBackendHcEnv"}
+var unsynced = []string{"scmRepositoryOpen", "scmRemotes", "syncIgnored", "projectTabStyle", "terminalBackendHcPath", "terminalBackendHcEnv", "writable"}
 
 // PrefKeys are the keys of the preferences in the settings' file.
 var PrefKeys = func() []string {

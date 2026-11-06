@@ -78,6 +78,7 @@ takes its default.
 | `projectTabStyle`       | none          | A label, color and icon for each folder                     | A square's context menu on the rail            |
 | `locale`                | `""`          | `""` (follow the system), `"en"`, `"zh-Hans"`, `"ja"`       | **View → Language**                            |
 | `autoSave`              | `true`        | `true`, `false`                                             | **File → Auto Save**                           |
+| `writable`              | `false`       | `true`, `false`                                             | The toolbar's writable switch, at the top right |
 | `wordWrap`              | `false`       | `true`, `false`                                             | **View → Word Wrap**                           |
 | `editorAgentContext`    | `false`       | `true`, `false`                                             | Only this file                                 |
 | `previewMermaid`        | `true`        | `true`, `false`                                             | Only this file                                 |
@@ -186,6 +187,10 @@ differ in width lines them up only roughly.
 - **`terminalCopyOnSelect`** copies what you select in a terminal to the clipboard as you let go of the pointer,
   and what Select All selects. Changing it applies to the terminals already open.
 - **`autoSave`** saves a changed file a moment after you stop typing, and when you leave it.
+- **`writable`** is what lets you edit the files of a project by hand. It is off, so Mayoi opens read-only for
+  reading and review: typing, undo and redo, replacing, and making, renaming or deleting files in the tree do
+  nothing, while finding, jumping, the diffs and Git all work. The switch at the right of the main toolbar turns
+  it on for the folder, writing it to the folder's `.mayoi/settings.json`.
 - **`wordWrap`** wraps long lines at the edge of the editor. **⌥Z** wraps or unwraps one tab only, until this
   setting changes.
 - **`editorAgentContext`** shows a **+** beside the line under the pointer in ordinary files. Click it
@@ -261,7 +266,7 @@ window. **File → Open Folder Settings (JSON)** opens the file, and creates it 
 window, choose the folder in the menu at the top right: it lists only the preferences a folder can set, and the arrow
 beside one returns it to your setting.
 
-A folder can set these: `autoSave`, `wordWrap`, `markdownPreview`, `previewMermaid`, `previewMath`,
+A folder can set these: `autoSave`, `writable`, `wordWrap`, `markdownPreview`, `previewMermaid`, `previewMath`,
 `terminalCopyOnSelect`, `diffHighlight`, `diffWhitespace`, `diffContext`, `diffCrossFiles`, `mergeAutoApply`,
 `blame`, `aiModel`, `vim` and `vimCtrlKeys`.
 

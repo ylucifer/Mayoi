@@ -254,6 +254,9 @@ func (a *app) step(d *editor, by int) {
 // replaceOne replaces the current match, and goes to the next, or with by
 // negative to the one before it.
 func (a *app) replaceOne(d *editor, by int) {
+	if a.guardWritable() {
+		return
+	}
 	f := &a.find
 	a.search(d)
 	if f.cur < 0 || f.cur >= len(f.matches) || f.re == nil {
@@ -285,6 +288,9 @@ func (a *app) replaceOne(d *editor, by int) {
 
 // replaceAll replaces every match.
 func (a *app) replaceAll(d *editor) {
+	if a.guardWritable() {
+		return
+	}
 	f := &a.find
 	a.search(d)
 	if len(f.matches) == 0 || f.re == nil {

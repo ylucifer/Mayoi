@@ -254,6 +254,12 @@ func (a *app) run(id string) {
 		a.switchFolder(dir)
 		return
 	}
+	// A project that is not writable takes none of the commands that
+	// write: the ones of reading and review still run.
+	if !a.writable() && unwritable[id] {
+		a.tell(note{message: locales.ReadOnlyHint()})
+		return
+	}
 	for _, cmd := range a.commands() {
 		if cmd.id == id {
 			cmd.run()

@@ -52,6 +52,11 @@ func (v *diffView) editRow(i int) int {
 // no editor has is read into a document of its own, which the editor opens
 // as it is. It reports whether editing began.
 func (a *app) beginDiffEdit(v *diffView, i int) bool {
+	// A project that is not writable reads its diffs, and does not edit
+	// the working tree's side in place.
+	if !a.writable() {
+		return false
+	}
 	i = v.editRow(i)
 	if i < 0 {
 		return false

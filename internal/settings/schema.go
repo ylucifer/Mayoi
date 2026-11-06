@@ -74,6 +74,7 @@ var Schema = []Field{
 	{Key: "fontFeatures", Category: CatFonts, Kind: KindList},
 
 	{Key: "autoSave", Category: CatEditor, Kind: KindBool, Folder: true},
+	{Key: "writable", Category: CatEditor, Kind: KindBool, Folder: true},
 	{Key: "wordWrap", Category: CatEditor, Kind: KindBool, Folder: true},
 	{Key: "editorAgentContext", Category: CatEditor, Kind: KindBool},
 

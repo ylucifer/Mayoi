@@ -24,8 +24,10 @@ type autoSave struct {
 
 // autoSaves reports whether a document saves itself: a file still on
 // disk, while the setting is on.
+// A project that is not writable takes no edits, so its documents have
+// nothing to save.
 func (a *app) autoSaves(d *document) bool {
-	return a.prefs().AutoSave && d.path != "" && !d.diskGone && !d.locked()
+	return a.prefs().AutoSave && a.writable() && d.path != "" && !d.diskGone && !d.locked()
 }
 
 // autoSaveTick follows the documents each frame: a changed one saves a

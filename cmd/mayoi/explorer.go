@@ -21,6 +21,11 @@ type explorerTree struct {
 	inspected map[string]bool
 	// pending bounds automatic reads across frames, especially over SSH.
 	pending map[string]bool
+	// nested holds the files a row folds under it, as a js beside a ts
+	// of the same name, shown when the row they fold under opens.
+	nested map[string][]string
+	// nestedUnder maps a folded file to the row it folds under.
+	nestedUnder map[string]string
 }
 
 type explorerRow struct {
@@ -58,7 +63,11 @@ func (a *app) explorerRows() explorerTree {
 		compact: a.settings.ExplorerCompactFolders,
 		rows:    make(map[string]explorerRow, len(previous.rows)),
 		members: make(map[string]string, len(previous.members)),
-		pending: previous.pending,
+		nested:  make(map[string][]string, len(previous.nested)),
+		// A folded file stays hidden until its row opens, so its map
+		// starts empty every frame.
+		nestedUnder: map[string]string{},
+		pending:     previous.pending,
 	}
 	wasCompact, previousMembers := previous.compact, previous.members
 	t := a.tree
@@ -84,6 +93,21 @@ func (a *app) explorerRows() explorerTree {
 		}
 	}
 	v.children = func(parent string) []string {
+		// A file that others fold under, as a ts its js, shows its own
+		// rows when it opens, as a folder shows its children.
+		if kids, ok := v.nested[parent]; ok {
+			row := v.rows[parent]
+			visible := row.visible && a.files.Open.Has(parent)
+			paths := make([]string, 0, len(kids))
+			for _, k := range kids {
+				v.rows[k] = explorerRow{first: k, name: filepath.Base(k), parent: parent, depth: row.depth + 1, visible: visible}
+				if visible {
+					v.members[k] = k
+				}
+				paths = append(paths, k)
+			}
+			return paths
+		}
 		if !t.IsDir(parent) {
 			return nil
 		}
@@ -100,8 +124,26 @@ func (a *app) explorerRows() explorerTree {
 		if kids == nil {
 			return nil
 		}
+		// A js beside a ts of the same name folds under it instead of
+		// showing beside it.
+		ts := make(map[string]string, len(kids))
+		for _, k := range kids {
+			if t.IsDir(k) {
+				continue
+			}
+			name, ext := filepath.Base(k), filepath.Ext(k)
+			if !strings.EqualFold(ext, ".ts") && !strings.EqualFold(ext, ".tsx") {
+				continue
+			}
+			ts[strings.ToLower(strings.TrimSuffix(name, ext))] = k
+		}
 		paths := make([]string, 0, len(kids))
 		for _, first := range kids {
+			if under := foldedUnder(first, ts); under != "" {
+				v.nested[under] = append(v.nested[under], first)
+				v.nestedUnder[first] = under
+				continue
+			}
 			path, name := first, filepath.Base(first)
 			if v.compact && (parent == a.root || !workspace.Skipped(filepath.Base(parent))) {
 				// Bound automatic traversal, including directory symlink cycles.
@@ -143,6 +185,17 @@ func (a *app) explorerRows() explorerTree {
 	}
 	v.roots = v.children(a.root)
 	return v
+}
+
+// foldedUnder reports the ts a js file folds under, or "": a js beside a
+// ts, or a tsx, of the same name shows under it in the tree instead of
+// beside it.
+func foldedUnder(path string, ts map[string]string) string {
+	name, ext := filepath.Base(path), filepath.Ext(path)
+	if !strings.EqualFold(ext, ".js") {
+		return ""
+	}
+	return ts[strings.ToLower(strings.TrimSuffix(name, ext))]
 }
 
 // chainLetter is what Git has of the folders of a row, from first to its

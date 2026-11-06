@@ -7,4 +7,5 @@ mygo_windows_*.syso
 /.agents/
 /.claude/worktrees/
 /.qoder/worktrees/
-
+mayoi.exe
+.opencode/

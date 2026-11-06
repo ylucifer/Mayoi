@@ -727,6 +727,9 @@ func replaceInDoc(doc *document, re *regexp.Regexp, tmpl string, only *searchMat
 // only, that one match of the one file. Open documents change as a step
 // of undo; the other files are written in the background.
 func (a *app) replaceMatches(files []*searchFile, only *searchMatch) {
+	if a.guardWritable() {
+		return
+	}
 	s := &a.inFiles
 	re, err := compileQuery(s.query, s.matchCase, s.word, s.regex)
 	if err != nil || s.query == "" {
