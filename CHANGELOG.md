@@ -5,6 +5,9 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- **Go › Back** and **Go › Forward** return the caret through the jumps of navigation: definitions, Go to File, a line and symbols.
+- Back takes `Ctrl+Alt+Left` and Forward `Ctrl+Alt+Right` on Windows and Linux, `⌘[` and `⌘]` on Mac, as IDEA's keymap has.
+- On Mac, `⌘[` and `⌘]` no longer indent and outdent, which `Tab` and `⇧Tab` still do in the editor.
 - On Windows and Linux, Go to File takes `Ctrl+Shift+N` and Find Action `Ctrl+Shift+A`, as IDEA's Windows keymap has.
 - Replace takes `Ctrl+R`, Replace in Files `Ctrl+Shift+R` and Open Recent `Ctrl+E` on Windows and Linux.
 - Delete Line takes `Ctrl+Y` and Close Editor `Ctrl+F4` on Windows and Linux, as IDEA's Windows keymap.

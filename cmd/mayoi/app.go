@@ -326,6 +326,7 @@ type app struct {
 	palette    []paletteEntry    // the commands of the command palette, made as it first opens
 	waits      []docWait         // the mayoi --wait commands waiting for documents to close
 	hints      map[string]string // the keys of the commands, as tooltips show them
+	nav        navHistory        // the trail of the jumps of navigation, Back and Forward to walk
 	branches   branchPicker      // the box that switches branches
 	stashes    stashPicker       // the box of the stashes
 	prs        prPicker          // the box of the pull requests

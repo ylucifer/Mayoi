@@ -246,6 +246,96 @@ func wordAtCaret(snap ui.TextSnapshot, caret int) (string, int, int) {
 	return string(runes[i:j]), s + i, s + j
 }
 
+// navSpot is where the caret was when a jump left it: the file, the line
+// and the column of the line it was on.
+type navSpot struct {
+	path      string
+	line, col int
+}
+
+// navHistory is the trail the jumps of navigation leave, Back and
+// Forward to walk it again, as IDEA's Navigate keeps it.
+type navHistory struct {
+	back, fwd []navSpot
+}
+
+// navSpotOf is the spot of the caret of the editor shown now, false for
+// none: no editor, or a new file without a path.
+func (a *app) navSpotOf() (navSpot, bool) {
+	d := a.activeEditor()
+	if d == nil || d.path == "" {
+		return navSpot{}, false
+	}
+	snap := d.buf.Snapshot()
+	at := min(d.sel[1], snap.Len())
+	line := snap.LineAt(at)
+	s, _ := snap.LineRange(line)
+	return navSpot{d.path, line, at - s}, true
+}
+
+// navJump notes where the caret is as a jump of navigation starts, which
+// Back returns to, and takes Forward away: the next jump is the way on.
+func (a *app) navJump() {
+	if spot, ok := a.navSpotOf(); ok {
+		a.navJumped(spot)
+	}
+}
+
+// navJumped notes spot, which the caller took of the caret before it
+// moved. One the same as the last noted stays out, so that jumps in
+// place, and returning to a spot, do not fill the trail.
+func (a *app) navJumped(spot navSpot) {
+	n := &a.nav
+	if len(n.back) > 0 && n.back[len(n.back)-1] == spot {
+		return
+	}
+	n.back = append(n.back, spot)
+	n.fwd = n.fwd[:0]
+}
+
+// navGo returns the caret to where Back or Forward takes it: the last
+// spot of the trail it walks, leaving where the caret is for the other
+// to keep, as IDEA's Navigate › Back/Forward does. Nothing when that
+// trail has no spot to return to.
+func (a *app) navGo(fwd bool) {
+	n := &a.nav
+	from := n.fwd
+	if !fwd {
+		from = n.back
+	}
+	if len(from) == 0 {
+		return
+	}
+	spot := from[len(from)-1]
+	from = from[:len(from)-1]
+	if now, ok := a.navSpotOf(); ok && now != spot {
+		if fwd {
+			n.back = append(n.back, now)
+		} else {
+			n.fwd = append(n.fwd, now)
+		}
+	}
+	if fwd {
+		n.fwd = from
+	} else {
+		n.back = from
+	}
+	a.openFileAt(spot.path, spot.line, true)
+	if d := a.activeEditor(); d != nil && d.path == spot.path && spot.col > 0 {
+		snap := d.buf.Snapshot()
+		line := min(max(spot.line, 0), snap.LineCount()-1)
+		s, e := snap.LineRange(line)
+		at := s + min(spot.col, e-s)
+		d.selectRange(at, at, true)
+	}
+}
+
+// navBack returns the caret to where the last jump of navigation left
+// it, and navForward to where going back took it from.
+func (a *app) navBack() { a.navGo(false) }
+
+func (a *app) navForward() { a.navGo(true) }
+
 // ideaGoToDefinition jumps to the declaration of the word the caret is
 // in, as a Ctrl+Click on one asks. The best ranked declaration wins, and
 // the index walks the folder in the background, so a click in a fresh
@@ -267,6 +357,7 @@ func (a *app) ideaGoToDefinition(d *editor) {
 	if word == "" {
 		return
 	}
+	from, _ := a.navSpotOf()
 	ix := navFor(folder)
 	// Finding it reads the index, away from the UI thread.
 	bg.Go(func() {
@@ -274,14 +365,16 @@ func (a *app) ideaGoToDefinition(d *editor) {
 		hits := ix.Lookup(word, path)
 		a.post(func() {
 			if len(hits) > 0 {
-				a.ideaOpenDef(hits[0].Path, hits[0].Line, hits[0].Col, word)
+				a.ideaOpenDef(hits[0].Path, hits[0].Line, hits[0].Col, word, from)
 			}
 		})
 	})
 }
 
-// ideaOpenDef shows a file with its caret on the name of a definition.
-func (a *app) ideaOpenDef(path string, line, col int, name string) {
+// ideaOpenDef shows a file with its caret on the name of a definition,
+// noting from, where the caret was when the jump asked for it, for Back.
+func (a *app) ideaOpenDef(path string, line, col int, name string, from navSpot) {
+	a.navJumped(from)
 	a.openFileAt(path, line, true)
 	d := a.activeEditor()
 	if d == nil || d.path != path {

@@ -41,6 +41,10 @@ var otherAccels = map[string]string{
 	"sel.deleteLine":      "Ctrl+Y",
 	"go.quickOpen":        "Ctrl+Shift+N",
 	"go.commands":         "Ctrl+Shift+A",
+	"go.back":             "Ctrl+Alt+Left",
+	"go.forward":          "Ctrl+Alt+Right",
+	"sel.indent":          "Ctrl+]",
+	"sel.outdent":         "Ctrl+[",
 	"view.terminal":       "Alt+F12",
 }
 

@@ -82,6 +82,9 @@ func TestShortcutsDoNotCollide(t *testing.T) {
 			if goos == "darwin" {
 				taken[keymap.Stroke{Mods: ui.Ctrl, Key: ui.KeyR}] = "file.openRecent"
 			}
+			// IDEA's Windows keymap takes Back and Forward with Control and
+			// Alt, which no layout types text with on an arrow key.
+			altGrOK := map[string]bool{"go.back": true, "go.forward": true}
 			for _, cmd := range a.commands() {
 				accel := cmd.accel
 				if goos == "darwin" {
@@ -99,7 +102,7 @@ func TestShortcutsDoNotCollide(t *testing.T) {
 					t.Errorf("%s and %s both take %s", cmd.id, other, accel)
 				}
 				taken[st] = cmd.id
-				if goos != "darwin" && st.Mods&(ui.Ctrl|ui.Alt) == ui.Ctrl|ui.Alt {
+				if goos != "darwin" && !altGrOK[cmd.id] && st.Mods&(ui.Ctrl|ui.Alt) == ui.Ctrl|ui.Alt {
 					t.Errorf("%s takes %s, which is AltGr", cmd.id, accel)
 				}
 			}
@@ -118,6 +121,7 @@ func TestWindowsKeyHints(t *testing.T) {
 		"edit.replace": "Ctrl+R", "go.line": "Ctrl+G", "view.scm": "Ctrl+Shift+G", "file.saveAll": "",
 		"view.terminal": "Alt+F12", "edit.redo": "Ctrl+Shift+Z", "sel.deleteLine": "Ctrl+Y",
 		"go.quickOpen": "Ctrl+Shift+N", "file.close": "Ctrl+F4", "file.new": "Alt+Insert",
+		"go.back": "Ctrl+Alt+Left", "go.forward": "Ctrl+Alt+Right", "sel.indent": "Ctrl+]",
 	} {
 		if got := a.keyHint(id); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)

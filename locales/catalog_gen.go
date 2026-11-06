@@ -2696,6 +2696,16 @@ func (msgs Messages) CmdGitWriteMessage() string {
 	return Catalog.Format(msgs.locale, "cmdGitWriteMessage", nil)
 }
 
+// CmdGoBack says "Back"
+// in the language the app shows.
+func CmdGoBack() string { return In(i18n.Locale()).CmdGoBack() }
+
+// CmdGoBack says "Back"
+// in the language of msgs.
+func (msgs Messages) CmdGoBack() string {
+	return Catalog.Format(msgs.locale, "cmdGoBack", nil)
+}
+
 // CmdGoBracket says "Go to Bracket"
 // in the language the app shows.
 func CmdGoBracket() string { return In(i18n.Locale()).CmdGoBracket() }
@@ -2714,6 +2724,16 @@ func CmdGoCommands() string { return In(i18n.Locale()).CmdGoCommands() }
 // in the language of msgs.
 func (msgs Messages) CmdGoCommands() string {
 	return Catalog.Format(msgs.locale, "cmdGoCommands", nil)
+}
+
+// CmdGoForward says "Forward"
+// in the language the app shows.
+func CmdGoForward() string { return In(i18n.Locale()).CmdGoForward() }
+
+// CmdGoForward says "Forward"
+// in the language of msgs.
+func (msgs Messages) CmdGoForward() string {
+	return Catalog.Format(msgs.locale, "cmdGoForward", nil)
 }
 
 // CmdGoLine says "Go to Line…"

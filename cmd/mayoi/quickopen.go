@@ -165,6 +165,7 @@ func (a *app) quickOpenView(c *ui.Context) {
 			name = inDir(a.root, files[q.results[i].Index])
 		}
 		q.open = false
+		a.navJump()
 		if side {
 			a.openFileToSide(name)
 		} else {
@@ -206,6 +207,7 @@ func (a *app) quickOpenView(c *ui.Context) {
 						if isLine {
 							if line > 0 {
 								q.open = false
+								a.navJump()
 								a.goToLine(line, col)
 							} else {
 								q.shook = c.Now()
@@ -430,6 +432,7 @@ func (a *app) quickSymbols(c *ui.Context, query string) {
 			return
 		}
 		q.open = false
+		a.navJump()
 		if d := a.activeEditor(); d != nil {
 			sym := syms[q.results[i].Index]
 			a.editActive(func(d *editor) {
