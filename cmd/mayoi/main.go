@@ -481,11 +481,22 @@ func argPaths(args []string, wd string) []string {
 }
 
 // launch opens the windows the app starts with: one for each folder it
-// was given, or else those of the last session. The files it was given
-// open in them.
+// was given, or else the welcome page alone. The files it was given open
+// in them.
 func (m *mayoi) launch(paths []string) {
 	folders, files := splitPaths(paths)
 	switch {
+	case len(folders) == 0:
+		// Nothing was asked for but, maybe, files: the welcome page, with
+		// none of the last session's work. Its windows are let go as ones
+		// that closed, keeping their folders' sessions, which the next
+		// window to open one of the recent folders gets back. The files
+		// the app was given open in the welcome window.
+		last := slices.Clone(m.s.Windows)
+		m.openBlankWindow()
+		for _, w := range last {
+			m.s.Forget(w)
+		}
 	case m.s.ProjectTabs:
 		// Every project of the last session, in the rail's order, the one
 		// focused last shown, and then the folders it was given.
@@ -501,11 +512,6 @@ func (m *mayoi) launch(paths []string) {
 		}
 		for _, dir := range folders {
 			m.openFolder(dir, true)
-		}
-	case len(folders) == 0:
-		// The one focused last ends up in front.
-		for _, w := range slices.Backward(slices.Clone(m.s.Windows)) {
-			m.openWindow(w)
 		}
 	default:
 		// A folder of the last session opens as it was left. The other

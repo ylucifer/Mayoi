@@ -5,6 +5,9 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- Starting Mayoi opens the welcome page instead of the last session's folders and tabs.
+- A folder of the last session reopens with its tabs from the welcome page's recent folders.
+- Opening a file from the command line, as `mayoi main.go`, opens it alone instead of with the last session's windows.
 - On Windows, double-clicking Mayoi.exe no longer opens a command line window.
 - **Go › Back** and **Go › Forward** return the caret through the jumps of navigation: definitions, Go to File, a line and symbols.
 - Back takes `Ctrl+Alt+Left` and Forward `Ctrl+Alt+Right` on Windows and Linux, `⌘[` and `⌘]` on Mac, as IDEA's keymap has.
