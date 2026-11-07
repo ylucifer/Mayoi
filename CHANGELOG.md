@@ -5,6 +5,7 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- On Windows, double-clicking Mayoi.exe no longer opens a command line window.
 - **Go › Back** and **Go › Forward** return the caret through the jumps of navigation: definitions, Go to File, a line and symbols.
 - Back takes `Ctrl+Alt+Left` and Forward `Ctrl+Alt+Right` on Windows and Linux, `⌘[` and `⌘]` on Mac, as IDEA's keymap has.
 - On Mac, `⌘[` and `⌘]` no longer indent and outdent, which `Tab` and `⇧Tab` still do in the editor.
