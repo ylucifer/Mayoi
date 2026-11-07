@@ -288,7 +288,7 @@ func (a *app) prChecksView(c *ui.Context) {
 						}
 						row.Transition(hoverFade)
 						row.Children(func() {
-							a.pickMark(c, i == pick.sel)
+							a.pickMark(row, i == pick.sel)
 							icon, col := checkIcon(p, ch)
 							ui.Icon(c, icon).FontSize(14).TextColor(col)
 							ui.Text(c, ch.Title()).FontSize(13).TextColor(p.text).SingleLine().Shrink(1).MinWidth(0)

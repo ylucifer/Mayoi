@@ -5,6 +5,8 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- A chosen button on a tool window stripe keeps its icon visible, and lights in a tint of the theme's chosen color instead of a solid block.
+- The chosen rows of the pickers, as Go to File, keep their text over the mark of the choice, which Islands Dark's solid chosen color used to cover.
 - Starting Mayoi opens the welcome page instead of the last session's folders and tabs.
 - A folder of the last session reopens with its tabs from the welcome page's recent folders.
 - Opening a file from the command line, as `mayoi main.go`, opens it alone instead of with the last session's windows.

@@ -780,7 +780,7 @@ func (a *app) pickRow(c *ui.Context, i int, key string, icon *ui.SVG, label []ui
 	}
 	row.Transition(hoverFade)
 	row.Children(func() {
-		a.pickMark(c, sel)
+		a.pickMark(row, sel)
 		col := p.muted
 		if sel {
 			col = p.accent

@@ -7,6 +7,7 @@ import (
 	"mayoi/internal/bg"
 	"mayoi/internal/mon"
 	"mayoi/internal/settings"
+	"mayoi/locales"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -913,6 +914,53 @@ func TestSidebarOnTheRight(t *testing.T) {
 	if got := a.window.SidebarWidth; got < w+50 || got > w+70 {
 		t.Errorf("sidebar %v after dragging 60 left from %v", got, w)
 	}
+}
+
+// The stripe's chosen button keeps its icon over its highlight, and a
+// picker's chosen row its text over the mark of the choice: Islands
+// Dark's chosen color is opaque, and these were absolute boxes, which
+// are painted over the content they sit behind, so its block of color
+// covered them.
+func TestChosenKeepsItsContent(t *testing.T) {
+	hs := themeHarness(t, themeIslandsDark, true)
+	a, tt := hs.a, hs.tt
+	strokes := func(r ui.Rect, skipLeft float32) int {
+		img := tt.Image()
+		mark := a.pal.active.Over(a.pal.chrome)
+		n := 0
+		for y := int(r.Y) + 2; y < int(r.Y+r.H)-2; y++ {
+			for x := int(r.X + skipLeft); x < int(r.X+r.W)-2; x++ {
+				cr, cg, cb, _ := img.At(x, y).RGBA()
+				if contrast(ui.RGBA(uint8(cr>>8), uint8(cg>>8), uint8(cb>>8), 1), mark) > 2 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	// The explorer's button on the left stripe is the chosen one.
+	a.openFile(hs.path("main.go"), true)
+	hs.settle()
+	button, ok := tt.Find(a.withKey(locales.SidebarExplorer(), "view.explorer"))
+	if !ok {
+		t.Fatal("the explorer's button is not on the stripe")
+	}
+	if n := strokes(button, 0); n < 20 {
+		t.Errorf("the chosen stripe button hides its icon: %d strokes read", n)
+	}
+	// The chosen row of the box of the themes keeps its name over the
+	// mark, past the swatch at its left.
+	a.openThemePicker()
+	hs.settle()
+	row, ok := tt.Find("Islands Dark")
+	if !ok {
+		t.Fatal("the row of Islands Dark is not shown")
+	}
+	if n := strokes(row, swatchW+24); n < 20 {
+		t.Errorf("the chosen row of the theme picker hides its text: %d strokes read", n)
+	}
+	a.closeThemePicker(false)
+	hs.settle()
 }
 
 // The terminal panel moves to either side of the window, past the

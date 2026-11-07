@@ -275,7 +275,7 @@ func (a *app) quickBody(c *ui.Context, files []string, isLine bool, line, col in
 				choose(i, false)
 			}
 			row.Transition(hoverFade)
-			row.Children(func() { a.pickMark(c, i == q.sel); a.quickRow(c, rel, m.Positions) })
+			row.Children(func() { a.pickMark(row, i == q.sel); a.quickRow(c, rel, m.Positions) })
 		}
 	})
 	q.moved = false
@@ -486,7 +486,7 @@ func (a *app) quickSymbols(c *ui.Context, query string) {
 								choose(i)
 							}
 							row.Transition(hoverFade)
-							row.Children(func() { a.pickMark(c, i == q.sel); a.symbolRow(c, sym, m.Positions, query == "") })
+							row.Children(func() { a.pickMark(row, i == q.sel); a.symbolRow(c, sym, m.Positions, query == "") })
 						}
 					})
 					q.moved = false

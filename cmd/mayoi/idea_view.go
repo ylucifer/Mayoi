@@ -301,7 +301,9 @@ func (a *app) toolButton(c *ui.Context, icon *ui.SVG, label string, on bool, fn 
 // stripeButton is a tool window's button on a stripe at the window's
 // left or right: a rounded button of its own, a 20-point icon at its
 // middle, and while the tool window shows a highlight behind it, as
-// IDEA's stripes light their buttons.
+// IDEA's stripes light their buttons. The highlight is the lit box's own
+// background, which the icon is painted over: an absolute box for it
+// would be painted over the icon, and an opaque one hide it.
 func (a *app) stripeButton(c *ui.Context, key string, icon *ui.SVG, label string, on bool, count int, fn func()) {
 	p := a.pal
 	b := ui.ButtonBase(c.Key(key)).Size(stripeW, stripeBtnH).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
@@ -309,25 +311,29 @@ func (a *app) stripeButton(c *ui.Context, key string, icon *ui.SVG, label string
 	if on || b.Hovered() {
 		col = p.text
 	}
-	b.Transition(hoverFade)
 	pressPose(b)
 	b.Children(func() {
-		if on {
-			ui.Box(c.Key("on")).Absolute().Left(3).Right(3).Top(3).Bottom(3).Radius(6).Background(p.active)
-		} else if b.Hovered() {
-			ui.Box(c.Key("over")).Absolute().Left(3).Right(3).Top(3).Bottom(3).Radius(6).Background(p.hover)
+		hi := ui.Box(c.Key("hi")).Size(stripeW-6, stripeBtnH-6).Radius(6).
+			Justify(ui.Center).AlignItems(ui.Center).Transition(hoverFade)
+		switch {
+		case on:
+			hi.Background(p.stripeHi())
+		case b.Hovered():
+			hi.Background(p.hover)
 		}
-		ui.Icon(c, icon).FontSize(20).TextColor(col)
-		if count > 0 {
-			label := fmt.Sprint(count)
-			if count > 99 {
-				label = "99+"
+		hi.Children(func() {
+			ui.Icon(c, icon).FontSize(20).TextColor(col)
+			if count > 0 {
+				label := fmt.Sprint(count)
+				if count > 99 {
+					label = "99+"
+				}
+				// The count rolls to a new one, as a counter's digits do.
+				ui.Text(c.Key("count"), label).Absolute().Top(2).Right(2).FontSize(9).FontWeight(600).Padding(0, 3).Radius(6).
+					MinWidth(13).TextAlign(ui.Center).Background(p.fill).TextColor(p.fillText).
+					ContentTransition(ui.ContentTransition{Numeric: true}).Transition(dotPop)
 			}
-			// The count rolls to a new one, as a counter's digits do.
-			ui.Text(c.Key("count"), label).Absolute().Top(2).Right(2).FontSize(9).FontWeight(600).Padding(0, 3).Radius(6).
-				MinWidth(13).TextAlign(ui.Center).Background(p.fill).TextColor(p.fillText).
-				ContentTransition(ui.ContentTransition{Numeric: true}).Transition(dotPop)
-		}
+		})
 	})
 	if b.Clicked() {
 		fn()

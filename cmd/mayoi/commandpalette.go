@@ -282,7 +282,7 @@ func (a *app) quickCommands(c *ui.Context, query string) {
 								choose(i)
 							}
 							row.Transition(hoverFade)
-							row.Children(func() { a.pickMark(c, i == q.sel); a.commandRow(c, e, m.Positions) })
+							row.Children(func() { a.pickMark(row, i == q.sel); a.commandRow(c, e, m.Positions) })
 						}
 					})
 				}

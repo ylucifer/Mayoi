@@ -178,7 +178,10 @@ func fitTitle(c *ui.Context, title, short string, room, size, spacing float32) s
 }
 
 // sidebarSwitch is a button at the top of the sidebar that shows a view
-// of it, with a count of what it has when count is more than 0.
+// of it, with a count of what it has when count is more than 0. The mark
+// of the view shown is the button's own background, which the icon is
+// painted over: an absolute box for it would be painted over the icon,
+// and an opaque one hide it.
 func (a *app) sidebarSwitch(c *ui.Context, icon *ui.SVG, label string, on bool, count int, show func()) {
 	p := a.pal
 	// No tooltip: it would show over the title bar, and the title beside
@@ -187,6 +190,7 @@ func (a *app) sidebarSwitch(c *ui.Context, icon *ui.SVG, label string, on bool, 
 	col := p.muted
 	if on {
 		col = p.text
+		b.Background(p.stripeHi())
 	} else if b.Hovered() {
 		b.Background(p.hover)
 		col = p.text
@@ -194,10 +198,6 @@ func (a *app) sidebarSwitch(c *ui.Context, icon *ui.SVG, label string, on bool, 
 	b.Transition(hoverFade)
 	pressPose(b)
 	b.Children(func() {
-		if on {
-			// The mark of the view shown.
-			ui.Box(c.Key("on")).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(5).Background(p.active)
-		}
 		ui.Icon(c, icon).FontSize(14).TextColor(col)
 		if count > 0 {
 			label := fmt.Sprint(count)

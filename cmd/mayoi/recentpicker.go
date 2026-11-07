@@ -146,7 +146,7 @@ func (a *app) recentRow(c *ui.Context, i int) {
 	}
 	row.Transition(hoverFade)
 	row.Children(func() {
-		a.pickMark(c, i == r.sel)
+		a.pickMark(row, i == r.sel)
 		ui.Icon(c, iconFolder).FontSize(15).TextColor(p.accent)
 		base := strings.LastIndexByte(name, '/') + 1
 		ui.RichText(c, a.matchSpans(name[base:], base, m.Positions, p.text)...).FontSize(13).SingleLine().Shrink(0)

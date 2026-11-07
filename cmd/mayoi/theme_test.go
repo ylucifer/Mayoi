@@ -659,3 +659,23 @@ func TestStatusTextContrast(t *testing.T) {
 		t.Error("the dark window's modified changed, though it reads")
 	}
 }
+
+// The stripe's lit button keeps a tint, never the chosen color as a
+// solid block, and a button's icon reads on it, in every theme: Islands
+// Dark's chosen color is opaque, and the block of it that lit the chosen
+// buttons covered their icons.
+func TestStripeHighlight(t *testing.T) {
+	pals := map[string]*palette{"light": lightPal, "dark": darkPal, "matrix": matrixPal, "claude light": claudeLightPal, "claude dark": claudeDarkPal,
+		"qoder light": qoderLightPal, "qoder dark": qoderDarkPal, "grok bot light": grokBotLightPal, "grok bot dark": grokBotDarkPal,
+		"cursor light": cursorLightPal, "cursor dark": cursorDarkPal, "islands dark": islandsDarkPal, "purple gold": purpleGoldPal,
+		"jack-o'-lantern": pumpkinPal, "witch's brew": witchsBrewPal, "blood moon": bloodMoonPal}
+	for name, p := range pals {
+		hi := p.stripeHi()
+		if hi.A == 255 {
+			t.Errorf("%s: the stripe's highlight is a solid block", name)
+		}
+		if r := contrast(p.text, hi.Over(p.chrome)); r < 3 {
+			t.Errorf("%s: a chosen stripe button's icon reads at %.2f:1 on its highlight", name, r)
+		}
+	}
+}

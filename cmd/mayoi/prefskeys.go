@@ -440,10 +440,6 @@ const (
 	actionsWidth = 84
 )
 
-// keyMark is the identity of the mark under the command chosen, which
-// slides from row to row as the keys move the choice.
-type keyMark struct{}
-
 // keysSearch is the search by keys: what is pressed in it finds the
 // commands whose keys start so.
 func (k *keysPane) keysSearch(c *ui.Context) {
@@ -523,16 +519,22 @@ func (k *keysPane) row(c *ui.Context, r keyRow, chosen, focused bool) {
 		row.Background(p.hover)
 	}
 	row.Transition(hoverFade)
-	row.Children(func() {
-		if chosen {
-			mark := ui.Box(c.Key("mark")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(7)
-			if focused {
-				mark.Background(p.accent.Alpha(0.12)).Border(1, p.accent.Alpha(0.55))
-			} else {
-				mark.Background(p.active).Border(1, ui.Color{})
-			}
-			mark.Transition(ui.ElementTransition{Duration: 120 * time.Millisecond, Colors: true, Match: keyMark{}})
+	// The mark of the row chosen is drawn on the row itself, which its
+	// content is painted over: an absolute box for it would be painted
+	// over the content, and an opaque chosen color hide it.
+	if chosen {
+		back, edge := p.active, ui.Color{}
+		if focused {
+			back, edge = p.accent.Alpha(0.12), p.accent.Alpha(0.55)
 		}
+		row.Draw(func(pt *ui.Painter, r ui.Rect) {
+			pt.Fill(r, back, 7)
+			if edge.A != 0 {
+				pt.Stroke(r, edge, 7, 1)
+			}
+		})
+	}
+	row.Children(func() {
 		ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			ui.Text(c, r.cmd.label).FontSize(12.5).TextColor(p.text).SingleLine()
 			ui.Text(c, r.cmd.id).Font(k.w.monoFont()).FontSize(10.5).TextColor(p.faint).SingleLine()

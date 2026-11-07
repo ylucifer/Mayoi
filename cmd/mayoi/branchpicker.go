@@ -349,7 +349,7 @@ func (a *gitContext) branchRow(c *ui.Context, ch branchChoice, i int) {
 	}
 	row.Transition(hoverFade)
 	row.Children(func() {
-		a.app.pickMark(c, i == b.sel)
+		a.app.pickMark(row, i == b.sel)
 		if ch.prompt || ch.create != "" {
 			ui.Icon(c, iconPlus).FontSize(14).TextColor(p.accent)
 			if ch.prompt {

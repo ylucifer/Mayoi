@@ -276,7 +276,7 @@ func (a *app) themeRow(c *ui.Context, i int) {
 	}
 	row.Transition(hoverFade)
 	row.Children(func() {
-		a.pickMark(c, i == tp.sel)
+		a.pickMark(row, i == tp.sel)
 		a.themeSwatch(c, t.id, i == tp.sel)
 		ui.Column(c).Grow(1).Shrink(1).Gap(2).Children(func() {
 			ui.RichText(c, a.matchSpans(t.name(), 0, m.Positions, p.text)...).FontSize(13.5).FontWeight(550).SingleLine()

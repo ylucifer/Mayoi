@@ -1547,6 +1547,16 @@ func (p *palette) seam() ui.Color {
 	return p.border
 }
 
+// stripeHi is the highlight behind a tool window's chosen button on a
+// stripe: the color a chosen row takes, faded to a tint when the theme's
+// is opaque, which over a stripe would read as a block, not a lit button.
+func (p *palette) stripeHi() ui.Color {
+	if p.active.A == 255 {
+		return p.active.Alpha(0.5)
+	}
+	return p.active
+}
+
 // legible returns col as text that reads at 4.5:1, WCAG's AA, on each of
 // the backgrounds: col itself when it does, or else col mixed toward black
 // on a light window, or white on a dark one, no further than it must.
@@ -1733,13 +1743,15 @@ var dotPop = ui.ElementTransition{
 	Exit:      &ui.Motion{Scale: 0.5},
 }
 
-// pickMark marks the row chosen in a list, first in the row's children.
-// It moves at once with the keys that move the choice.
-func (a *app) pickMark(c *ui.Context, on bool) {
+// pickMark marks the row chosen in a list, drawn on the row itself, so
+// that the row's content is painted over it: an absolute box for it
+// would be painted over the content, and an opaque chosen color hide it.
+func (a *app) pickMark(row ui.Element, on bool) {
 	if !on {
 		return
 	}
-	ui.Box(c.Key("pick-mark")).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(6).Background(a.pal.active)
+	col := a.pal.active
+	row.Draw(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, col, 6) })
 }
 
 // riseIn brings a block of a page in as the page shows: it fades in from

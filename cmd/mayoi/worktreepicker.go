@@ -321,7 +321,7 @@ func (a *gitContext) worktreeRow(c *ui.Context, ch worktreeChoice, i int) {
 		}
 		row.Transition(hoverFade)
 		row.Children(func() {
-			a.app.pickMark(c, i == w.sel)
+			a.app.pickMark(row, i == w.sel)
 			ui.Icon(c, iconPlus).FontSize(14).TextColor(p.accent)
 			ui.RichText(c, ui.Span{Text: locales.WorktreeCreatePrefix()}, ui.Span{Text: ch.create, Weight: 650}).FontSize(13).
 				TextColor(p.text).SingleLine().Shrink(1)
@@ -345,7 +345,7 @@ func (a *gitContext) worktreeRow(c *ui.Context, ch worktreeChoice, i int) {
 	}
 	row.Transition(hoverFade)
 	row.Children(func() {
-		a.app.pickMark(c, i == w.sel)
+		a.app.pickMark(row, i == w.sel)
 		icon, col := iconFolderGit, p.muted
 		if t.Current {
 			icon, col = iconCheck, p.accent

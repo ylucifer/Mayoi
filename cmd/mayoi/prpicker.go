@@ -180,7 +180,7 @@ func (a *app) prPickerView(c *ui.Context) {
 						}
 						row.Transition(hoverFade)
 						row.Children(func() {
-							a.pickMark(c, i == pick.sel)
+							a.pickMark(row, i == pick.sel)
 							ui.Icon(c, iconPullRequest).FontSize(14).TextColor(p.muted)
 							if !ch.typed {
 								ui.Text(c, number).FontSize(13).TextColor(p.muted).SingleLine().Shrink(0)
