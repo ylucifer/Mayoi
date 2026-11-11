@@ -18,6 +18,10 @@ func TestCommitToolsMenuAndComparison(t *testing.T) {
 	a, tt := hs.a, hs.tt
 	a.run("view.scm")
 	hs.settleGit()
+	// The commits of the branch live in the history's tab.
+	a.window.ScmTab = "history"
+	hs.settleGit()
+	hs.settle()
 	cm := a.git.history[0]
 	if err := tt.RightClick(cm.Subject); err != nil {
 		t.Fatal(err)
@@ -27,13 +31,13 @@ func TestCommitToolsMenuAndComparison(t *testing.T) {
 			t.Errorf("missing %q from menu %q", label, tt.Menu())
 		}
 	}
-	for _, label := range []string{"Inspect Details", "Open in Commit Graph", "Reveal Commit in Side Bar", "Recompose Commits from Here…", "Create Worktree…", "Copy SHA", "Copy Message", "Collapse", "Expand", "Refresh"} {
+	for _, label := range []string{"Inspect Details", "Open in Commit Graph", "Reveal Commit in Side Bar", "Recompose Commits from Here…", "Create Worktree…", "Collapse", "Expand", "Refresh"} {
 		if slices.Contains(tt.Menu(), label) {
 			t.Errorf("unexpected %q in commit menu", label)
 		}
 	}
-	if slices.Index(tt.Menu(), "Create Patch…") < slices.Index(tt.Menu(), "Undo Last Commit") {
-		t.Fatal("tools precede existing commit actions")
+	if slices.Index(tt.Menu(), "Create Patch…") < slices.Index(tt.Menu(), "Copy Commit Message") {
+		t.Fatal("tools precede the copy actions")
 	}
 
 	if err := tt.ChooseMenuItem("Copy Commit Message"); err != nil {

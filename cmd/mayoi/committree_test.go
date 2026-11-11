@@ -96,9 +96,10 @@ func TestCommitFilesPanel(t *testing.T) {
 	}
 }
 
-// A commit of source control opens to list the files it changed under it,
-// and a click on one shows the commit's changes at that file.
-func TestCommitFilesInSourceControl(t *testing.T) {
+// A commit chosen in the history's tab lists the files it changed in the
+// pane below it, and a click on one opens the commit's changes of that
+// file in a tab of its own.
+func TestCommitFilesInHistory(t *testing.T) {
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a, tt := hs.a, hs.tt
@@ -107,22 +108,26 @@ func TestCommitFilesInSourceControl(t *testing.T) {
 	os.WriteFile(hs.path("notes.txt"), []byte("notes\n"), 0o644)
 	git("add", ".")
 	git("commit", "-q", "-m", "second")
+	a.window.ScmTab = "history"
 	a.run("view.scm")
 	hs.settleGit()
+	hs.settle()
 	ctx := a.repository()
 	cm := a.git.history[0]
-	ctx.toggleCommitOpen(cm)
+	if err := tt.Click(cm.Subject); err != nil {
+		t.Fatal(err)
+	}
 	for range 100 {
 		hs.settle()
 		if r := ctx.scm.commitFiles[cm.Hash]; r != nil && !r.loading {
 			break
 		}
 	}
+	if ctx.scm.commit != cm.Hash {
+		t.Fatalf("the commit chosen is %q, want %s", ctx.scm.commit, cm.Hash)
+	}
 	var got []string
-	for _, r := range a.scmRows() {
-		if r.under == nil {
-			continue
-		}
+	for _, r := range ctx.commitFileRows(nil, &cm, -1) {
 		s := strings.Repeat(" ", r.depth)
 		switch {
 		case r.note != "":
@@ -137,27 +142,18 @@ func TestCommitFilesInSourceControl(t *testing.T) {
 	if want := "internal/a/| a.go|notes.txt"; strings.Join(got, "|") != want {
 		t.Fatalf("rows under the commit %q, want %q", got, want)
 	}
-	hs.shot("commit-files-scm")
+	hs.shot("commit-files-history")
 	if err := tt.Click("notes.txt"); err != nil {
 		t.Fatal(err)
 	}
 	hs.settle()
 	hs.settle()
 	v := a.columnTabDiff()
-	if v == nil || v.commit == nil || v.commit.hash != cm.Hash {
-		t.Fatalf("the commit's changes do not show")
+	if v == nil || v.commit == nil || v.commit.hash != cm.Hash || v.only == nil || v.only.path != hs.path("notes.txt") {
+		t.Fatalf("the commit's changes of notes.txt do not show in a tab of their own")
 	}
-	k := slices.IndexFunc(v.files, func(f *diffFile) bool { return filepath.Base(f.path) == "notes.txt" })
-	if k < 0 || v.cursor != v.heads[k] {
-		t.Errorf("cursor %d, not the header %v of notes.txt", v.cursor, v.heads)
-	}
-	// Closed again, the commit's files go.
-	ctx.toggleCommitOpen(cm)
-	hs.settle()
-	for _, r := range a.scmRows() {
-		if r.under != nil {
-			t.Fatalf("a row under a closed commit: %+v", r)
-		}
+	if len(v.files) != 1 || v.files[0].path != hs.path("notes.txt") {
+		t.Errorf("%d files in the tab, want notes.txt alone", len(v.files))
 	}
 }
 

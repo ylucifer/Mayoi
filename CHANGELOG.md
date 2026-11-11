@@ -5,6 +5,10 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- Source Control's sidebar becomes two tabs, **Changes** and **History**: the changes list their files alone, and the history lists the branch's commits with the files of the one chosen below them.
+- Source Control lists the changes in two groups, Changed and Untracked, without staging: every file that differs from HEAD shows once, and a button switches the lists between flat and a tree of folders.
+- Clicking a file of Source Control opens its diff alone in a tab of its own, against HEAD for the changes and against its parent for a commit's files.
+- The commit message box, the staging and the branch and remote panels leave Source Control, which reads the work tree without changing it; commits stay where they were, in the menus.
 - A chosen button on a tool window stripe keeps its icon visible, and lights in a tint of the theme's chosen color instead of a solid block.
 - The chosen rows of the pickers, as Go to File, keep their text over the mark of the choice, which Islands Dark's solid chosen color used to cover.
 - Starting Mayoi opens the welcome page instead of the last session's folders and tabs.

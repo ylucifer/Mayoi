@@ -307,8 +307,7 @@ code and approve it. The dialog counts down until the code expires.
 
 What syncs:
 
-- **`settings.json`**: every preference, except `scmRepositoryOpen` and `scmRemotes`, which remember Source Control's
-  panels on each machine, `projectTabStyle`, kept by this machine's folders, `terminalBackendHcPath` and
+- **`settings.json`**: every preference, except `projectTabStyle`, kept by this machine's folders, `terminalBackendHcPath` and
   `terminalBackendHcEnv`, which pick the program a terminal runs and may hold secrets, and `syncIgnored`. When two
   machines change different preferences, both changes stay. When they change the same one, the machine that syncs last
   wins.

@@ -271,7 +271,7 @@ func TestRepositoryDialogCannotCommitInNewWorkspace(t *testing.T) {
 }
 
 func TestSubmoduleUIAndStatusRepositoryPicker(t *testing.T) {
-	hs, sub, parent := submoduleHarness(t)
+	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	hs.tt.SetSize(1200, 1000)
 	a.window.SidebarWidth = 340
@@ -311,22 +311,8 @@ func TestSubmoduleUIAndStatusRepositoryPicker(t *testing.T) {
 		t.Fatal("picker did not select module history")
 	}
 	a.selectRepository(a.git.repo.Root)
-	sub.git.message = "commit from module button"
-	sub.scm.panels.key = "cached before module commit"
-	sub.git.checked = sub.app.gitNow().Add(time.Hour)
 	hs.settle()
-	before := strings.TrimSpace(parent("rev-parse", "HEAD"))
-	if err := hs.tt.Click("Commit"); err != nil {
-		t.Fatal(err)
-	}
-	settleRepositories(t, hs, 2)
-	if strings.TrimSpace(gitIn(t, sub.git.repo.Root, "log", "-1", "--format=%s")) != "commit from module button" || strings.TrimSpace(parent("rev-parse", "HEAD")) != before {
-		t.Fatalf("module commit button did not produce the expected commit; UI: %q", hs.tt.Texts())
-	}
-	if sub.scm.panels.key != "" {
-		t.Fatal("module commit did not invalidate its history panel")
-	}
-	// A file command also follows the file, even with parent history pinned.
+	// A file command also follows the file, even with parent history selected.
 	os.WriteFile(path, []byte("second edit\n"), 0o644)
 	a.openFile(path, true)
 	a.run("git.stageFile")

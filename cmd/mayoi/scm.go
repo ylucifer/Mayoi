@@ -27,6 +27,10 @@ const (
 	groupChanges
 	groupUntracked
 	groupCommits // the last commits of HEAD
+	// The review's groups: every file that differs from HEAD, staged or
+	// not, and those Git does not track.
+	groupChanged
+	groupNew
 	groupCount
 )
 
@@ -39,8 +43,10 @@ func groupName(group scmGroup) string {
 		return locales.GroupStagedChanges()
 	case groupChanges:
 		return locales.GroupChanges()
-	case groupUntracked:
+	case groupNew:
 		return locales.GroupUntracked()
+	case groupChanged:
+		return locales.GroupChanged()
 	}
 	return locales.GroupCommits()
 }
@@ -63,7 +69,6 @@ type scmRow struct {
 	dir   string
 	name  string
 	depth int
-	panel *scmPanelRow
 	// under is the commit of the history a row of its files is under, at
 	// at in it: a folder's, a file's, or one with a note, while its files
 	// are read or when they could not be.
@@ -73,11 +78,11 @@ type scmRow struct {
 
 // file reports whether a row is a file's.
 func (r *scmRow) file() bool {
-	return r.panel == nil && !r.header && r.commit == nil && !r.more && r.dir == "" && r.under == nil
+	return !r.header && r.commit == nil && !r.more && r.dir == "" && r.under == nil
 }
 
 // choice is the list of rows a row is chosen with: the files, the commits
-// of the history, or those of one panel; "" for a row that is not chosen.
+// of the history, or those of one pane; "" for a row that is not chosen.
 // The rows chosen are all of one list.
 func (r *scmRow) choice() string {
 	switch {
@@ -111,16 +116,18 @@ type scmState struct {
 	rowsHistory   int
 	rowsDirs      int
 	rowsTree      bool
-	panels        scmPanels
-	rowsPanels    int
-	// openCommits are the commits of the history whose files show under
-	// them, by hash, and commitFiles what was read of each; commitsGen
-	// counts their changes, and rowsCommits is what the rows were made
-	// for.
-	openCommits map[string]bool
+	// commitFiles is what was read of the files a commit of the history
+	// changed, by hash, for the pane below the history.
 	commitFiles map[string]*commitFilesRead
-	commitsGen  int
-	rowsCommits int
+	// commit is the hash of the commit of the history chosen, whose
+	// files the pane below the history shows; files the pane's list, and
+	// frow its cursor.
+	commit string
+	files  ui.ListState
+	frow   int
+	// pickCommit is set for a history whose commits a click chooses, for
+	// the pane below it, rather than previews.
+	pickCommit bool
 	// rowsGen counts the rows made; appear follows them as they come, as
 	// of appearGen, for the section and the layout of appearScope.
 	rowsGen     int
@@ -179,60 +186,81 @@ func groupStatus(st *git.Status) [groupCount][]git.Entry {
 	return out
 }
 
-// scmRows returns the rows of the view: the groups that have files, and
-// the files of those open, then the last commits and repository panel. They are made again
-// only when the status, the groups closed or the history change.
+// viewGroups returns the files of each group of the review view, by
+// path: those changed, and those Git does not track. They are worked out
+// once for each status read.
+func (a *gitContext) viewGroups() [2][]git.Entry {
+	g := a.git
+	if g.viewOf != g.status || g.status == nil {
+		g.view, g.viewOf = viewStatus(g.status), g.status
+	}
+	return g.view
+}
+
+// viewStatus returns the files of a status in the two groups of the
+// review, by path, each group's slice clipped, so that appending to it
+// copies. A file changed shows once, as it differs from HEAD, whatever
+// the index holds of it.
+func viewStatus(st *git.Status) (out [2][]git.Entry) {
+	if st == nil {
+		return out
+	}
+	for _, e := range st.Entries {
+		if e.Untracked() {
+			out[1] = append(out[1], e)
+		} else {
+			out[0] = append(out[0], e)
+		}
+	}
+	for i, es := range out {
+		slices.SortFunc(es, func(x, y git.Entry) int { return strings.Compare(x.Path, y.Path) })
+		out[i] = slices.Clip(es)
+	}
+	return out
+}
+
+// scmRows returns the rows of the view: the changes in two groups, or
+// the last commits of the branch, as the section shows. They are made
+// again only when the status, the groups closed or the history change.
 func (a *gitContext) scmRows() []scmRow {
 	s := a.scm
 	g := a.git
 	tree := a.app.settings.ScmTree
 	if s.rows != nil && s.rowsOf == g.status && s.rowsCollapsed == s.collapsed && s.rowsHistory == g.historyGen &&
-		s.rowsDirs == s.dirsGen && s.rowsTree == tree && s.rowsPanels == s.panels.gen && s.rowsSection == s.section &&
-		s.rowsCommits == s.commitsGen {
+		s.rowsDirs == s.dirsGen && s.rowsTree == tree && s.rowsSection == s.section {
 		return s.rows
 	}
 	var rows []scmRow
-	groups := a.groupEntries()
-	for g, es := range groups {
-		if s.section == scmHistory {
-			continue
+	if s.section == scmHistory {
+		for i := range g.history {
+			rows = append(rows, scmRow{group: groupCommits, commit: &g.history[i], at: i, key: "commit:" + g.history[i].Hash})
 		}
-		if len(es) == 0 {
-			continue
+		if len(g.history) >= max(g.historyN, historyPage) {
+			rows = append(rows, scmRow{group: groupCommits, more: true, key: "commits:more"})
 		}
-		rows = append(rows, scmRow{group: scmGroup(g), header: true, count: len(es), key: fmt.Sprintf("group:%d", g)})
-		if s.collapsed[g] {
-			continue
-		}
-		if tree && a.git.repo != nil {
-			rows = treeRows(rows, scmGroup(g), es, a.git.repo.Root, s.closedDirs)
-			continue
-		}
-		for _, e := range es {
-			rows = append(rows, scmRow{group: scmGroup(g), e: e, key: fmt.Sprintf("%d:%s", g, e.Path)})
-		}
-	}
-	if h := g.history; (len(h) > 0 || s.section == scmHistory) && s.section != scmChanges {
-		rows = append(rows, scmRow{group: groupCommits, header: true, count: len(h), key: "group:commits"})
-		if !s.collapsed[groupCommits] {
-			for i := range h {
-				rows = append(rows, scmRow{group: groupCommits, commit: &h[i], at: i, key: "commit:" + h[i].Hash})
-				if s.openCommits[h[i].Hash] {
-					rows = a.commitFileRows(rows, &h[i], i)
-				}
+	} else {
+		groups := a.viewGroups()
+		for i, es := range groups {
+			group := scmGroup(int(groupChanged) + i)
+			if len(es) == 0 {
+				continue
 			}
-			if len(h) >= max(g.historyN, historyPage) {
-				rows = append(rows, scmRow{group: groupCommits, more: true, key: "commits:more"})
+			rows = append(rows, scmRow{group: group, header: true, count: len(es), key: fmt.Sprintf("group:%d", group)})
+			if s.collapsed[group] {
+				continue
+			}
+			if tree && a.git.repo != nil {
+				rows = treeRows(rows, group, es, a.git.repo.Root, s.closedDirs)
+				continue
+			}
+			for _, e := range es {
+				rows = append(rows, scmRow{group: group, e: e, key: fmt.Sprintf("%d:%s", group, e.Path)})
 			}
 		}
-	}
-	if s.section != scmChanges {
-		rows = a.scmPanelRows(rows)
 	}
 	s.rowsSection = s.section
-	s.rowsPanels = s.panels.gen
 	s.rows, s.rowsOf, s.rowsCollapsed, s.rowsHistory = rows, g.status, s.collapsed, g.historyGen
-	s.rowsDirs, s.rowsTree, s.rowsCommits = s.dirsGen, tree, s.commitsGen
+	s.rowsDirs, s.rowsTree = s.dirsGen, tree
 	s.rowsGen++
 	// A refresh or a collapsed folder must not leave invisible files chosen.
 	if s.selection.Len() > 0 {
@@ -354,18 +382,6 @@ func (a *gitContext) toggleDir(r scmRow) {
 	s.dirsGen++
 }
 
-// dirEntries returns the files of a group in a folder, or in the folders
-// in it.
-func (a *gitContext) dirEntries(g scmGroup, dir string) []git.Entry {
-	var out []git.Entry
-	for _, e := range a.groupEntries()[g] {
-		if inFolder(dir, e.Path) {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
 // inFolder reports whether path is in the folder dir, or in a folder in
 // it: also of a dir that ends in a separator, as the top of a disk, C:\ or
 // /, does. On Windows the case of the letters does not count, as C:\Proj
@@ -392,102 +408,11 @@ func (a *gitContext) changeCount() int {
 	return len(a.git.status.Entries)
 }
 
-// scmView is the sidebar's source control view: the branch, the commit
-// message, and the files changed, staged and not.
-func (a *gitContext) scmView(c *ui.Context) {
-	g := a.git
-	a.scmActivity(c)
-	if g.repo == nil {
-		if g.looked {
-			a.app.scmNoRepo(c)
-		}
-		return
-	}
-	a.scmBranchRow(c)
-	a.scmCommitControls(c)
-	a.scmList(c)
-}
-
-// scmCommitControls is shared by the single-repository view and the rows of
-// the multi-repository list. It always acts on this repository.
-func (a *gitContext) scmCommitControls(c *ui.Context) {
-	p, g := a.app.pal, a.git
-	ui.Column(c).FillWidth().Padding(2, 12, 10, 12).Gap(8).Children(func() {
-		if g.amend {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 4, 4, 8).Radius(5).Background(p.accent.Alpha(0.12)).Children(func() {
-				ui.Icon(c, iconPencil).FontSize(12).TextColor(p.accent)
-				ui.Text(c, locales.ScmAmending()).FontSize(11.5).TextColor(p.text).Grow(1).SingleLine().Shrink(1)
-				b := ui.ButtonBase(c.Key("stop-amending")).Padding(1, 6).Radius(4).Label(locales.ScmStopAmending())
-				if b.Hovered() {
-					b.Background(p.hover)
-				}
-				b.Transition(hoverFade)
-				b.Children(func() { ui.Text(c, locales.ButtonCancel()).FontSize(11.5).FontWeight(500).TextColor(p.accent) })
-				if b.Clicked() {
-					g.amend, g.message = false, ""
-				}
-			})
-		}
-		if st := g.status; st != nil && st.Op != "" {
-			a.scmOpBanner(c, st.Op)
-		}
-		branch := a.branch()
-		enter := keyText("CmdOrCtrl+Enter")
-		hint := locales.ScmMessageHint(enter)
-		if branch != "" {
-			hint = locales.ScmMessageHintOn(enter, branch)
-		}
-		if g.writing != nil {
-			hint = locales.ScmWritingHint()
-		}
-		ui.Box(c.Key("commit-box")).Children(func() {
-			box := a.app.textKeys(ui.TextArea(c.Key("commit-message"), &g.message)).Placeholder(hint).FontSize(12.5).
-				Lines(1, 8).MinHeight(28).MaxHeight(160).Padding(5, 8).Label(locales.ScmCommitMessage())
-			button := a.app.host.ai() != nil || g.writing != nil
-			if button {
-				box.PaddingEnd(28) // clear of the button at its corner
-			}
-			if g.message == "" {
-				// Lines measures the text, not the placeholder: the hint, as it
-				// wraps, sets the height too, so a long branch name shows whole.
-				width := box.Bounds().W
-				if width <= 0 {
-					width = a.app.window.SidebarWidth - 24
-				}
-				inset := float32(8 + 8 + 2) // the padding and the border
-				if button {
-					inset += 28 - 8
-				}
-				_, height := c.MeasureText(max(width-inset, 1), ui.Span{Text: hint, Size: 12.5})
-				box.MinHeight(max(28, height+5+5+2))
-			}
-			if g.writing != nil {
-				box.ReadOnly(true)
-			}
-			if box.Shortcut(ui.Cmd, ui.KeyEnter) {
-				a.commit(false)
-			}
-			a.writeButton(c)
-		})
-		a.subjectLength(c)
-		a.commitButton(c)
-	})
-}
-
 func (a *gitContext) scmList(c *ui.Context) {
-	p, g := a.app.pal, a.git
-	if a.scm.section != scmChanges {
-		a.refreshScmPanels()
-	}
+	p := a.app.pal
 	rows := a.scmRows()
 	s := a.scm
-	if a.scm.section != scmHistory && g.status != nil && len(g.status.Entries) == 0 {
-		if a.scm.section == scmChanges {
-			ui.Text(c, locales.DiffNoChanges()).FontSize(12).TextColor(p.muted).Padding(6, 14, 12, 14)
-		} else {
-			a.scmClean(c)
-		}
-	}
+	a.scmAppear(c, rows)
 	if len(rows) == 0 {
 		return
 	}
@@ -501,8 +426,6 @@ func (a *gitContext) scmList(c *ui.Context) {
 	}
 	s.list.Label = func(i int) string {
 		switch r := rows[i]; {
-		case r.panel != nil:
-			return r.panel.label
 		case r.header:
 			return ""
 		case r.note != "":
@@ -528,14 +451,10 @@ func (a *gitContext) scmList(c *ui.Context) {
 	buildList := func() {
 		out = ui.List(c.Key("scm"), &s.list, len(rows), func(i int) {
 			switch r := rows[i]; {
-			case r.panel != nil:
-				a.scmPanelRowView(c, r, &action)
 			case r.header:
 				a.scmHeader(c, r, &action)
 			case r.commit != nil:
 				a.scmCommit(c, r, &action)
-			case r.under != nil:
-				a.scmCommitFile(c, i, r, &action)
 			case r.more:
 				a.scmMore(c, &action)
 			case r.dir != "":
@@ -554,11 +473,7 @@ func (a *gitContext) scmList(c *ui.Context) {
 			out.Fill()
 		}
 	}
-	if s.section == scmChanges {
-		ui.Box(c.Key("change-list")).FillWidth().Height(min(float32(len(rows))*22+8, 360)).Shrink(0).Children(buildList)
-	} else {
-		buildList()
-	}
+	buildList()
 	c.SetTheme(base)
 	if action != nil {
 		action()
@@ -630,14 +545,14 @@ func (a *gitContext) scmListInput(out ui.Element, rows []scmRow, reveal func(int
 	}
 	if s.row >= 0 && s.row < len(rows) && out.Submitted() {
 		switch r := rows[s.row]; {
-		case r.panel != nil:
-			a.activateScmPanelRow(r)
-		case r.under != nil && r.dir == "" && r.note == "":
-			a.showCommitFile(*r.under, r.e.Path, true)
-		case r.dir != "":
-			a.toggleDir(r)
 		case r.commit != nil:
-			a.showCommit(*r.commit, true)
+			if a.scm.pickCommit {
+				// The history of the review: the choice shows the commit's
+				// files in the pane below, the keyboard stays with the list.
+				a.selectScmRow(s.row, 0)
+			} else {
+				a.showCommit(*r.commit, true)
+			}
 		case r.more:
 			g.historyN = max(g.historyN, historyPage) + historyPage
 		}
@@ -645,66 +560,6 @@ func (a *gitContext) scmListInput(out ui.Element, rows []scmRow, reveal func(int
 	if r, ok := chosen(); ok && out.Submitted() {
 		a.openChange(r, true)
 	}
-	// Right shows the files of the commit chosen, or opens the folder of
-	// them; Left hides them, or closes the folder.
-	if s.row >= 0 && s.row < len(rows) {
-		r := rows[s.row]
-		right, left := out.Shortcut(0, ui.KeyRight), out.Shortcut(0, ui.KeyLeft)
-		switch {
-		case r.commit != nil && r.at >= 0:
-			if right && !s.openCommits[r.commit.Hash] || left && s.openCommits[r.commit.Hash] {
-				a.toggleCommitOpen(*r.commit)
-			}
-		case r.under != nil && r.dir != "" && (right && s.closedDirs[r.key] || left && !s.closedDirs[r.key]):
-			a.toggleDir(r)
-		case r.under != nil && left:
-			for k := s.row - 1; k >= 0; k-- {
-				if rows[k].commit == r.under {
-					s.row = k
-					s.list.ScrollIntoView(k)
-					break
-				}
-			}
-		}
-	}
-	if r, ok := chosen(); ok && out.Shortcut(0, ui.KeySpace) {
-		a.toggleStaged(r)
-	}
-}
-
-// scmOpBanner says which command stopped for conflicts, and how many
-// are left, with the buttons that go on with it and undo it.
-func (a *gitContext) scmOpBanner(c *ui.Context, op git.Op) {
-	p := a.app.pal
-	g := a.git
-	conflicts := len(a.groupEntries()[groupMerge])
-	label := locales.ScmOpInProgress(opTitle(op))
-	if conflicts > 0 {
-		label += " · " + locales.ScmConflicts(conflicts)
-	}
-	tint := p.accent
-	if conflicts > 0 {
-		tint = p.danger
-	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 4, 4, 8).Radius(5).Background(tint.Alpha(0.12)).Children(func() {
-		ui.Icon(c, iconBranch).FontSize(12).TextColor(tint)
-		ui.Text(c, label).FontSize(11.5).TextColor(p.text).Grow(1).SingleLine().Shrink(1)
-		button := func(key, text, tip string) bool {
-			b := ui.ButtonBase(c.Key(key)).Padding(1, 6).Radius(4).Label(tip).Disabled(g.busy != "")
-			if b.Hovered() {
-				b.Background(p.hover)
-			}
-			b.Transition(hoverFade)
-			b.Children(func() { ui.Text(c, text).FontSize(11.5).FontWeight(500).TextColor(p.accent) })
-			return b.Clicked()
-		}
-		if button("op-abort", locales.ButtonAbort(), locales.ScmAbortOp(opTitle(op))) {
-			a.app.post(a.abortOp)
-		}
-		if button("op-continue", locales.ScmContinue(), locales.ScmContinueOp(opTitle(op))) {
-			a.app.post(a.continueOp)
-		}
-	})
 }
 
 // scmActivity is a thin bar under the view's title, which moves while a
@@ -716,131 +571,6 @@ func (a *gitContext) scmActivity(c *ui.Context) {
 		return
 	}
 	ui.Progress(c.Key("scm-activity"), -1).Height(2).Radius(0).Label(locales.ScmRunningGit())
-}
-
-// subjectLimit is how long the first line of a commit message should be,
-// as Git's tools show it: past it, the view says how long it is.
-const (
-	subjectHint  = 50
-	subjectLimit = 72
-)
-
-// subjectLength says how long the first line of the message is once it
-// grows past what a summary should be, in a warning's color past what
-// Git's tools show.
-func (a *gitContext) subjectLength(c *ui.Context) {
-	p := a.app.pal
-	subject, _, _ := strings.Cut(a.git.message, "\n")
-	n := utf8.RuneCountInString(strings.TrimRight(subject, " \t\r"))
-	if n <= subjectHint {
-		return
-	}
-	col, note := p.faint, locales.ScmSummary()
-	if n > subjectLimit {
-		col, note = p.modifiedFg, locales.ScmSummaryLong()
-	}
-	ui.Row(c).Margin(-4, 2, 0, 2).Children(func() {
-		ui.Text(c, note).FontSize(11).TextColor(col).Grow(1).SingleLine()
-		ui.Text(c, fmt.Sprintf("%d/%d", n, subjectLimit)).FontSize(11).Font(a.app.font.family).TextColor(col)
-	})
-}
-
-// commitButton is the button that commits, which says what it commits,
-// joined to one with a menu of the other ways to commit.
-func (a *gitContext) commitButton(c *ui.Context) {
-	g := a.git
-	t := c.Theme()
-	groups := a.groupEntries()
-	staged := len(groups[groupStaged])
-	others := len(groups[groupChanges]) + len(groups[groupUntracked])
-	label := locales.CmdGitCommit()
-	switch {
-	case g.amend:
-		label = locales.ScmAmendCommit()
-	case staged == 0 && others > 0:
-		label = locales.ScmCommitAll()
-	}
-	tip := locales.ScmCommitTip()
-	switch {
-	case g.amend:
-		tip = locales.ScmAmendTip()
-	case staged == 0 && others > 0:
-		tip = locales.ScmCommitAllTip()
-	}
-	tip += " (" + keyText("CmdOrCtrl+Enter") + ")"
-	committing := g.busy == locales.BusyCommitting()
-	idle := g.busy == "" && (g.amend || staged+others > 0)
-	// In the accent color while it commits, or can; gray while there is
-	// nothing to commit or another command runs, its menu still there.
-	bg, hover, pressed, fg := t.Accent, t.AccentHover, t.AccentPressed, t.AccentText
-	if !idle && !committing {
-		p := a.app.pal
-		bg, fg = p.text.Alpha(0.06).Over(p.chrome), p.faint
-		hover, pressed = p.text.Alpha(0.1).Over(p.chrome), p.text.Alpha(0.13).Over(p.chrome)
-	}
-	ui.Row(c.Key("commit")).Height(28).Children(func() {
-		main := ui.ButtonBase(c.Key("commit-main")).Grow(1).Height(28).Radius(6, 0, 0, 6).Justify(ui.Center).AlignItems(ui.Center).Gap(6).
-			Background(bg).Label(label).Tooltip(tip).Disabled(!idle)
-		switch {
-		case !idle:
-		case main.Pressed():
-			main.Background(pressed)
-		case main.Hovered():
-			main.Background(hover)
-		}
-		main.Transition(hoverFade)
-		main.Children(func() {
-			if committing {
-				ui.Spinner(c).Size(12, 12)
-				ui.Text(c, locales.BusyCommitting()).FontSize(12.5).FontWeight(600).TextColor(fg).SingleLine()
-				return
-			}
-			ui.Icon(c, iconCheck).FontSize(14).TextColor(fg)
-			ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(fg).SingleLine()
-		})
-		if main.Clicked() && idle {
-			a.commit(false)
-		}
-		ui.Box(c).Width(1).Height(28).Background(fg.Alpha(0.28).Over(bg))
-		more := ui.ButtonBase(c.Key("commit-more")).Width(28).Height(28).Radius(0, 6, 6, 0).Justify(ui.Center).AlignItems(ui.Center).
-			Background(bg).Label(locales.ScmMoreCommitActions()).Tooltip(locales.ScmMoreCommitActions())
-		switch {
-		case more.Pressed():
-			more.Background(pressed)
-		case more.Hovered():
-			more.Background(hover)
-		}
-		more.Transition(hoverFade)
-		more.Children(func() { ui.Icon(c, iconChevronDown).FontSize(14).TextColor(fg) })
-		more.Menu(a.commitMenu)
-	})
-}
-
-// commitMenu is the menu of the ways to commit.
-func (a *gitContext) commitMenu(m *ui.Menu) {
-	g := a.git
-	st := g.status
-	busy := g.busy != ""
-	none := st == nil || len(st.Entries) == 0 && !g.amend
-	if m.Item(locales.CmdGitCommit()).Shortcut(ui.Cmd, ui.KeyEnter).Disabled(busy || none).Chosen() {
-		a.app.post(func() { a.commit(false) })
-	}
-	if m.Item(locales.CmdGitCommitPush()).Disabled(busy || none).Chosen() {
-		a.app.post(func() { a.commit(true) })
-	}
-	m.Separator()
-	if m.Item(locales.CmdGitAmend()).Checked(g.amend).Disabled(busy || st == nil || st.Head == "").Chosen() {
-		a.app.post(func() {
-			if g.amend {
-				g.amend, g.message = false, ""
-				return
-			}
-			a.startAmend()
-		})
-	}
-	if m.Item(locales.CmdGitUndoCommit()).Disabled(busy || st == nil || st.Head == "").Chosen() {
-		a.app.post(a.undoCommit)
-	}
 }
 
 // scmNoRepo is the view of a folder outside a work tree: what that means,
@@ -861,73 +591,10 @@ func (a *app) scmNoRepo(c *ui.Context) {
 	})
 }
 
-// scmClean is the view of a work tree with no changes: that it is clean,
-// and how its branch stands with its upstream, with buttons to bring them
-// level.
-func (a *gitContext) scmClean(c *ui.Context) {
-	p := a.app.pal
-	g := a.git
-	st := g.status
-	ui.Column(c).Padding(24, 20, 16, 20).Gap(6).AlignItems(ui.Center).Children(func() {
-		popUp(ui.Box(c.Key("badge")).Size(44, 44).Radius(22).Background(p.added.Alpha(0.13)).Justify(ui.Center).AlignItems(ui.Center)).Children(func() {
-			ui.Icon(c, iconCheck).FontSize(20).TextColor(p.added)
-		})
-		ui.Text(c, locales.DiffNoChanges()).FontSize(13).FontWeight(600).TextColor(p.text).Margin(6, 0, 0, 0)
-		note := locales.ScmTreeClean()
-		switch {
-		case st.Branch == "":
-		case st.Upstream == "" && len(g.remotes) == 0:
-			note = locales.ScmBranchClean(st.Branch)
-		case st.Upstream == "":
-			note = locales.ScmBranchUnpublished(st.Branch)
-		case st.Ahead > 0 && st.Behind > 0:
-			note = locales.ScmBranchAheadBehind(st.Branch, st.Ahead, st.Upstream, st.Behind)
-		case st.Ahead > 0:
-			note = locales.ScmBranchAhead(st.Branch, st.Ahead, st.Upstream)
-		case st.Behind > 0:
-			note = locales.ScmBranchBehind(st.Branch, st.Behind, st.Upstream)
-		default:
-			note = locales.ScmBranchUpToDate(st.Branch, st.Upstream)
-		}
-		ui.Text(c, note).FontSize(12).TextColor(p.muted).TextAlign(ui.Center).LineHeight(1.45)
-		busy := g.busy != ""
-		button := func(icon *ui.SVG, label string, primary bool, fn func()) {
-			ui.Box(c).Height(4)
-			var b ui.Element
-			if primary {
-				b = ui.PrimaryButton(c.Key(label), "")
-			} else {
-				b = ui.Button(c.Key(label), "")
-			}
-			b.FillWidth().Justify(ui.Center).Disabled(busy).Label(label).Children(func() {
-				ui.Icon(c, icon).FontSize(14)
-				ui.Text(c, label).SingleLine()
-			})
-			if b.Clicked() {
-				fn()
-			}
-		}
-		switch {
-		case st.Branch == "":
-		case st.Upstream == "" && len(g.remotes) > 0:
-			button(iconPush, locales.ScmPublishBranch(), true, a.push)
-		case st.Upstream == "":
-		case st.Behind > 0:
-			button(iconPull, locales.ScmPullCommits(st.Behind), true, a.pull)
-			if st.Ahead > 0 {
-				button(iconPush, locales.ScmPushCommits(st.Ahead), false, a.push)
-			}
-		case st.Ahead > 0:
-			button(iconPush, locales.ScmPushCommits(st.Ahead), true, a.push)
-		}
-	})
-}
-
 // scmHeader is the row heading a group: a click opens or closes it.
 func (a *gitContext) scmHeader(c *ui.Context, r scmRow, action *func()) {
 	p := a.app.pal
 	row := ui.Row(c).Grow(1).Gap(4).AlignItems(ui.Center).Height(scmRowHeight).Background(p.chrome)
-	hovered := row.Hovered()
 	clicked := row.Clicked()
 	row.Children(func() {
 		chevron(c, !a.scm.collapsed[r.group]).FontSize(12).TextColor(p.muted)
@@ -935,60 +602,6 @@ func (a *gitContext) scmHeader(c *ui.Context, r scmRow, action *func()) {
 		ui.Text(c, p.title(groupName(r.group))).FontSize(size).FontWeight(600).LetterSpacing(spacing).
 			TextColor(p.muted).SingleLine().Shrink(1)
 		ui.Spacer(c)
-		if r.group == groupCommits && len(a.app.repositories.contexts) > 1 {
-			if a.app.repositoryButton(c, false) {
-				*action = func() {}
-			}
-		}
-		if hovered {
-			paths := a.groupPaths(r.group)
-			switch r.group {
-			case groupStaged:
-				if a.app.smallButton(c, iconFiles, locales.ScmOpenStaged()) {
-					*action = func() { a.showChanges(diffTarget{base: diffStaged}, true) }
-				}
-				if a.app.smallButton(c, iconMinus, locales.ScmUnstageAll()) {
-					*action = func() { a.unstage(paths...) }
-				}
-			case groupChanges, groupUntracked:
-				if a.app.smallButton(c, iconFiles, locales.CmdGitOpenChanges()) {
-					*action = func() { a.showChanges(diffTarget{base: diffIndex}, true) }
-				}
-				if a.app.smallButton(c, iconUndo, locales.ScmDiscardAll()) {
-					*action = func() { a.discard(a.groupEntries()[r.group]...) }
-				}
-				if a.app.smallButton(c, iconPlus, locales.CmdGitStageAll()) {
-					*action = func() { a.stage(paths...) }
-				}
-			case groupMerge:
-				if a.app.smallButton(c, iconPlus, locales.ScmStageAllMerge()) {
-					*action = func() { a.stage(paths...) }
-				}
-			}
-		}
-		// The toggle of every branch stays, in the accent, while it is on.
-		if all := a.app.settings.ScmAllBranches; r.group == groupCommits && (hovered || all) {
-			tip := locales.ScmShowAllBranches()
-			if all {
-				tip = locales.ScmShowCurrentBranch()
-			}
-			b := ui.ButtonBase(c.Key("commits:all")).Size(20, 20).Radius(4).Justify(ui.Center).AlignItems(ui.Center).
-				Label(tip).Tooltip(tip)
-			col := p.muted
-			if b.Hovered() {
-				b.Background(p.hover)
-				col = p.text
-			}
-			if all {
-				col = p.accent
-			}
-			b.Transition(hoverFade)
-			pressPose(b)
-			b.Children(func() { ui.Icon(c, iconBranch).FontSize(13).TextColor(col) })
-			if b.Clicked() {
-				*action = a.toggleAllBranches
-			}
-		}
 		ui.Text(c, fmt.Sprint(r.count)).FontSize(10.5).TextColor(p.muted).Padding(0, 5).Radius(8).Background(p.hover).
 			ContentTransition(ui.ContentTransition{Numeric: true})
 	})
@@ -997,28 +610,33 @@ func (a *gitContext) scmHeader(c *ui.Context, r scmRow, action *func()) {
 	}
 }
 
+// scmAppear notes the rows of the list with the tracker its rows fade in
+// by, once for each set of rows made, whether any of them shows now.
+func (a *gitContext) scmAppear(c *ui.Context, rows []scmRow) {
+	s := a.scm
+	if s.appearGen == s.rowsGen {
+		return
+	}
+	scope := [2]int{int(s.rowsSection), 0}
+	if s.rowsTree {
+		scope[1] = 1
+	}
+	s.appear.note(len(rows), func(i int) string { return rows[i].key }, c.Now(), scope != s.appearScope)
+	s.appearGen, s.appearScope = s.rowsGen, scope
+}
+
 // scmFade has the row of key fade in as it comes: in a group or a folder
 // just opened, or for a file just changed. The rows shown at first, or
 // once the section or the layout changes, show at once.
 func (a *gitContext) scmFade(c *ui.Context, row ui.Element, key string) {
-	s := a.scm
-	now := c.Now()
-	if s.appearGen != s.rowsGen {
-		scope := [2]int{int(s.rowsSection), 0}
-		if s.rowsTree {
-			scope[1] = 1
-		}
-		rows := s.rows
-		s.appear.note(len(rows), func(i int) string { return rows[i].key }, now, scope != s.appearScope)
-		s.appearGen, s.appearScope = s.rowsGen, scope
-	}
-	if k := s.appear.shown(key, now); k < 1 {
+	if k := a.scm.appear.shown(key, c.Now()); k < 1 {
 		row.Opacity(k)
 		c.AnimationFrame()
 	}
 }
 
-// scmFile is the row of a changed file: a click shows its changes.
+// scmFile is the row of a changed file: a click shows its changes
+// against HEAD in a tab of its own.
 func (a *gitContext) scmFile(c *ui.Context, r scmRow, action *func()) {
 	p := a.app.pal
 	e := r.e
@@ -1040,10 +658,7 @@ func (a *gitContext) scmFile(c *ui.Context, r scmRow, action *func()) {
 	row.ContextMenu(func(m *ui.Menu) { a.scmFileMenu(m, r, action) })
 	letter := e.Letter()
 	if e.Submodule() {
-		row.Tooltip(submoduleDescription(e, r.group == groupStaged))
-	}
-	if r.group == groupStaged {
-		letter = e.X
+		row.Tooltip(submoduleDescription(e, false))
 	}
 	if letter != 'D' && !e.Submodule() {
 		a.app.dragFile(row, &fileDrag{path: e.Path})
@@ -1061,9 +676,9 @@ func (a *gitContext) scmFile(c *ui.Context, r scmRow, action *func()) {
 		}
 		if e.Submodule() {
 			state := locales.ScmSubmoduleContentLabel()
-			if r.group == groupStaged || len(e.Sub) == 4 && e.Sub[1] == 'C' {
+			if len(e.Sub) == 4 && e.Sub[1] == 'C' {
 				state = locales.ScmSubmoduleCommitLabel()
-				if r.group != groupStaged && e.Dirty() {
+				if e.Dirty() {
 					state += " · " + locales.ScmSubmoduleContentLabel()
 				}
 			}
@@ -1073,23 +688,6 @@ func (a *gitContext) scmFile(c *ui.Context, r scmRow, action *func()) {
 		if hovered {
 			if letter != 'D' && a.app.smallButton(c, iconOpenFile, openLabel(e)) {
 				*action = func() { a.app.openPath(e.Path, true) }
-			}
-			switch r.group {
-			case groupStaged:
-				if a.app.smallButton(c, iconMinus, locales.UnstageChanges()) {
-					*action = func() { a.toggleStaged(r) }
-				}
-			case groupMerge:
-				if a.app.smallButton(c, iconMerge, locales.MergeSolveConflicts()) {
-					*action = func() { a.app.openMerge(e.Path, true) }
-				}
-			default:
-				if r.group != groupMerge && !e.Submodule() && a.app.smallButton(c, iconUndo, locales.DiscardChangesEllipsis()) {
-					*action = func() { a.discardChosen(r) }
-				}
-				if a.app.smallButton(c, iconPlus, locales.StageChanges()) {
-					*action = func() { a.toggleStaged(r) }
-				}
 			}
 		}
 		ui.Text(c, string(letter)).FontSize(11).FontWeight(600).Font(a.app.font.family).Padding(0, 4, 0, 2).
@@ -1198,9 +796,10 @@ func (a *gitContext) copyChosenCommits(rows []scmRow) bool {
 
 // scmCommit is the row of a commit of the history: its lanes of the
 // graph, who made it, its branches and tags, its subject, and how long
-// ago it was made. A click chooses its row and shows the commit's changes
-// in the preview tab, which Enter or a double click keeps; Cmd and Shift
-// choose more commits with it.
+// ago it was made. A click chooses its row, which the history pane of
+// the review answers with the commit's files below it, and elsewhere
+// shows the commit's changes in the preview tab; Cmd and Shift choose
+// more commits with it.
 func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 	p := a.app.pal
 	cm := r.commit
@@ -1227,9 +826,6 @@ func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 		tip += "\n" + prHeadTip(pr)
 	}
 	indent := float32(6)
-	if r.at < 0 {
-		indent = scmPanelContentIndent(r.depth)
-	}
 	row := ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Height(scmRowHeight).Padding(0, 4, 0, indent)
 	if wait := scmScrollQuiet - c.Now().Sub(a.scm.scrolledAt); wait > 0 {
 		c.After(wait)
@@ -1241,8 +837,7 @@ func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 		row.Background(p.active)
 	}
 	clicked := row.Clicked()
-	row.ContextMenu(func(m *ui.Menu) { a.scmCommitMenu(m, cm, head, action) })
-	open := a.scm.openCommits[cm.Hash]
+	row.ContextMenu(func(m *ui.Menu) { a.scmCommitMenu(m, cm, action) })
 	graph := a.historyGraph()
 	var gr *graphRow
 	if r.at >= 0 && r.at < len(graph) {
@@ -1250,24 +845,11 @@ func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 	}
 	lanes := min(graphLanes(graph), graphMaxLanes)
 	row.Children(func() {
-		if r.at >= 0 {
-			// The arrow that shows the files of the commit under it.
-			label := locales.ScmShowCommitFiles()
-			if open {
-				label = locales.ScmHideCommitFiles()
+		ui.Box(c).Size(graphLaneW*float32(lanes-1)+12, 22).Shrink(0).Draw(func(pt *ui.Painter, b ui.Rect) {
+			if gr != nil {
+				a.app.paintGraphRow(pt, b, gr, cm, head)
 			}
-			b := ui.ButtonBase(c.Key("files:"+cm.Hash)).Size(12, 22).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).
-				Label(label).Tooltip(label)
-			b.Children(func() { chevron(c, open).FontSize(12).TextColor(p.muted) })
-			if b.Clicked() {
-				*action = func() { a.toggleCommitOpen(*cm) }
-			}
-			ui.Box(c).Size(graphLaneW*float32(lanes-1)+12, 22).Shrink(0).Draw(func(pt *ui.Painter, b ui.Rect) {
-				if gr != nil {
-					a.app.paintGraphRow(pt, b, gr, cm, head)
-				}
-			})
-		}
+		})
 		author := avatarColor(p, cm.Email+cm.Author)
 		ui.Box(c).Size(15, 15).Shrink(0).Draw(func(pt *ui.Painter, b ui.Rect) {
 			pt.Fill(b, author.Alpha(0.22), b.W/2)
@@ -1280,9 +862,7 @@ func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 		// The row's lead, before its badges: its indent, the graph and
 		// the author.
 		lead := indent + 15 + 6
-		if r.at >= 0 {
-			lead += 12 + 6 + graphLaneW*float32(lanes-1) + 12 + 6
-		}
+		lead += graphLaneW*float32(lanes-1) + 12 + 6
 		// The pull requests whose head it is go first, then its refs.
 		n := len(prs) + len(badges)
 		shown, badgeW := a.app.badgeRoom(n, indent-6, lead)
@@ -1314,6 +894,7 @@ func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 	})
 	if clicked && *action == nil {
 		mods := row.ClickModifiers()
+		chosen := *cm
 		*action = func() {
 			for i, row := range a.scmRows() {
 				if row.key == r.key {
@@ -1321,8 +902,8 @@ func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
 					break
 				}
 			}
-			if mods&(ui.Cmd|ui.Shift) == 0 {
-				a.previewCommit(*cm)
+			if mods&(ui.Cmd|ui.Shift) == 0 && !a.scm.pickCommit {
+				a.previewCommit(chosen)
 			}
 		}
 	}
@@ -1514,59 +1095,12 @@ func (a *app) refBadge(c *ui.Context, b refBadge, lane ui.Color, maxW float32) {
 	})
 }
 
-// scmCommitMenu is the menu of a commit of the history, in the order of
-// Sourcetree's: checking it out and bringing it into the branch, refs at
-// it, moving the branch by it, going on with a command stopped for
-// conflicts, then copying.
-func (a *gitContext) scmCommitMenu(m *ui.Menu, cm *git.Commit, head bool, action *func()) {
-	g := a.git
-	busy := g.busy != ""
-	var op git.Op
-	if g.status != nil {
-		op = g.status.Op
-	}
-	// The commands that move HEAD by commits wait for one stopped.
-	moving := busy || op != ""
-	branch := a.branch()
-	in := a.inHead(cm.Hash)
+// scmCommitMenu is the menu of a commit of the history, as the review
+// reads it: its changes, what of it to copy, and the tools that read it
+// without moving anything.
+func (a *gitContext) scmCommitMenu(m *ui.Menu, cm *git.Commit, action *func()) {
 	if m.Item(locales.CmdGitOpenChanges()).Chosen() {
 		*action = func() { a.showCommit(*cm, true) }
-	}
-	m.Separator()
-	if m.Item(locales.ScmCheckOutEllipsis()).Disabled(moving || head).Chosen() {
-		*action = func() { a.checkOutCommit(*cm) }
-	}
-	if m.Item(locales.ScmMergeInto(branch)).Disabled(moving || in).Chosen() {
-		*action = func() { a.mergeCommit(*cm) }
-	}
-	if m.Item(locales.ScmRebaseOnto(branch)).Disabled(moving || in).Chosen() {
-		*action = func() { a.rebaseOnto(*cm) }
-	}
-	m.Separator()
-	if m.Item(locales.ScmCreateTagHere()).Disabled(busy).Chosen() {
-		*action = func() { a.askRefAt(*cm, true) }
-	}
-	if m.Item(locales.ScmCreateBranchHere()).Disabled(busy).Chosen() {
-		*action = func() { a.askRefAt(*cm, false) }
-	}
-	m.Separator()
-	if m.Item(locales.ScmResetTo(branch)).Disabled(moving || head).Chosen() {
-		*action = func() { a.resetTo(*cm) }
-	}
-	if m.Item(locales.ScmRevertCommit()).Disabled(moving).Chosen() {
-		*action = func() { a.revertCommit(*cm) }
-	}
-	if m.Item(locales.ScmCherryPickCommit()).Disabled(moving || in).Chosen() {
-		*action = func() { a.cherryPick(*cm) }
-	}
-	if op != "" {
-		m.Separator()
-		if m.Item(locales.ScmContinueOp(opTitle(op))).Disabled(busy).Chosen() {
-			*action = a.continueOp
-		}
-		if m.Item(locales.ScmAbortOp(opTitle(op))).Disabled(busy).Chosen() {
-			*action = a.abortOp
-		}
 	}
 	m.Separator()
 	if m.Item(locales.CopyCommitHash()).Chosen() {
@@ -1579,21 +1113,7 @@ func (a *gitContext) scmCommitMenu(m *ui.Menu, cm *git.Commit, head bool, action
 		}
 		a.app.services.WriteClipboard(msg)
 	}
-	for _, r := range cm.Refs {
-		if r.Kind == git.RefHead {
-			continue
-		}
-		name := r.Name
-		if m.Item(locales.ScmCopyQuoted(name)).Chosen() {
-			a.app.services.WriteClipboard(name)
-		}
-	}
-	if head {
-		m.Separator()
-		if m.Item(locales.CmdGitUndoCommit()).Disabled(moving).Chosen() {
-			*action = a.undoCommit
-		}
-	}
+	head := a.git.status != nil && a.git.status.Head == cm.Hash
 	a.commitToolsMenu(m, *cm, head, action)
 }
 
@@ -1660,14 +1180,14 @@ func (a *app) scmGuides(row ui.Element, depth int) {
 }
 
 // scmFolder is the row of a folder of the tree: a click opens or closes
-// it, and its buttons stage, unstage or discard every file in it.
+// it.
 func (a *gitContext) scmFolder(c *ui.Context, r scmRow, action *func()) {
 	p := a.app.pal
 	closed := a.scm.closedDirs[r.key]
 	row := ui.Row(c).Grow(1).Gap(4).AlignItems(ui.Center).Height(scmRowHeight).Padding(0, 0, 0, treeIndent(r.depth))
 	a.scmFade(c, row, r.key)
 	a.app.scmGuides(row, r.depth)
-	hovered, clicked := row.Hovered(), row.Clicked()
+	clicked := row.Clicked()
 	row.Children(func() {
 		folder := iconFolderOpen
 		if closed {
@@ -1676,62 +1196,21 @@ func (a *gitContext) scmFolder(c *ui.Context, r scmRow, action *func()) {
 		chevron(c, !closed).FontSize(12).TextColor(p.muted)
 		ui.Icon(c, folder).FontSize(14).TextColor(p.accent).Margin(0, 2, 0, 0)
 		ui.Text(c, r.name).FontSize(13).TextColor(p.text).SingleLine().Shrink(1)
-		ui.Spacer(c)
-		if !hovered {
-			return
-		}
-		es := a.dirEntries(r.group, r.dir)
-		var paths []string
-		for _, e := range es {
-			paths = append(paths, entryPaths(e, r.group == groupStaged)...)
-		}
-		switch r.group {
-		case groupStaged:
-			if a.app.smallButton(c, iconMinus, locales.ScmUnstageFolder()) {
-				*action = func() { a.unstage(paths...) }
-			}
-		case groupChanges, groupUntracked:
-			if a.app.smallButton(c, iconUndo, locales.ScmDiscardFolder()) {
-				*action = func() { a.discard(es...) }
-			}
-			if a.app.smallButton(c, iconPlus, locales.ScmStageFolder()) {
-				*action = func() { a.stage(paths...) }
-			}
-		case groupMerge:
-			if a.app.smallButton(c, iconPlus, locales.ScmStageFolder()) {
-				*action = func() { a.stage(paths...) }
-			}
-		}
 	})
 	if clicked && *action == nil {
 		*action = func() { a.toggleDir(r) }
 	}
 }
 
-// scmFileMenu is the menu of a changed file's row.
+// scmFileMenu is the menu of a changed file's row, as the review reads
+// it: its changes, the file, and where it is.
 func (a *gitContext) scmFileMenu(m *ui.Menu, r scmRow, action *func()) {
 	e := r.e
-	if m.Item(locales.CmdGitOpenChanges()).Disabled(r.group == groupMerge).Chosen() {
+	if m.Item(locales.CmdGitOpenChanges()).Chosen() {
 		*action = func() { a.openChange(r, true) }
 	}
-	if r.group == groupMerge && m.Item(locales.MergeSolveConflicts()).Chosen() {
-		*action = func() { a.app.openMerge(e.Path, true) }
-	}
-	if m.Item(openLabel(e)).Disabled(e.Letter() == 'D' && r.group != groupStaged).Chosen() {
+	if m.Item(openLabel(e)).Disabled(e.Letter() == 'D').Chosen() {
 		*action = func() { a.app.openPath(e.Path, true) }
-	}
-	m.Separator()
-	if r.group == groupStaged {
-		if m.Item(locales.UnstageChanges()).Chosen() {
-			*action = func() { a.toggleStaged(r) }
-		}
-	} else {
-		if m.Item(locales.StageChanges()).Chosen() {
-			*action = func() { a.toggleStaged(r) }
-		}
-		if r.group != groupMerge && !e.Submodule() && m.Item(locales.DiscardChangesEllipsis()).Chosen() {
-			*action = func() { a.discardChosen(r) }
-		}
 	}
 	m.Separator()
 	if m.Item(locales.ScmRevealInExplorer()).Chosen() {
@@ -1752,72 +1231,12 @@ func (a *gitContext) scmTitleActions(c *ui.Context) {
 	a.app.iconButton(c.Key("scm:more"), iconMore, locales.ScmMoreActions(), false).Menu(a.scmMenu)
 }
 
-// scmMenu is the menu of the view's actions.
+// scmMenu is the menu of the view's actions, as the review reads: the
+// changes and the history it shows, and what of them to open.
 func (a *gitContext) scmMenu(m *ui.Menu) {
 	g := a.git
-	st := g.status
-	if m.Item(locales.CmdGitCommit()).Disabled(g.busy != "").Chosen() {
-		a.app.post(func() { a.commit(false) })
-	}
-	if m.Item(locales.CmdGitCommitPush()).Disabled(g.busy != "").Chosen() {
-		a.app.post(func() { a.commit(true) })
-	}
-	if m.Item(locales.CmdGitAmend()).Disabled(st == nil || st.Head == "").Chosen() {
-		a.app.post(a.startAmend)
-	}
-	if m.Item(locales.CmdGitUndoCommit()).Disabled(g.busy != "" || st == nil || st.Head == "").Chosen() {
-		a.app.post(a.undoCommit)
-	}
-	m.Separator()
-	groups := a.groupEntries()
-	if m.Item(locales.CmdGitOpenAllChanges()).Disabled(len(groups[groupStaged])+len(groups[groupChanges])+len(groups[groupUntracked]) == 0).Chosen() {
+	if m.Item(locales.CmdGitOpenAllChanges()).Disabled(g.status == nil || len(g.status.Entries) == 0).Chosen() {
 		a.app.post(func() { a.openChangesTab(true) })
-	}
-	m.Separator()
-	if m.Item(locales.CmdGitStageAll()).Disabled(len(groups[groupChanges])+len(groups[groupUntracked])+len(groups[groupMerge]) == 0).Chosen() {
-		a.app.post(a.stageAll)
-	}
-	if m.Item(locales.ScmUnstageAll()).Disabled(len(groups[groupStaged]) == 0).Chosen() {
-		a.app.post(func() { a.unstage(a.groupPaths(groupStaged)...) })
-	}
-	if m.Item(locales.ScmDiscardAll()).Disabled(len(groups[groupChanges])+len(groups[groupUntracked]) == 0).Chosen() {
-		a.app.post(func() { a.discard(append(groups[groupChanges], groups[groupUntracked]...)...) })
-	}
-	m.Separator()
-	if m.Item(locales.CmdGitStash()).Disabled(!a.canStash(false)).Chosen() {
-		a.app.post(func() { a.askStash(false) })
-	}
-	if m.Item(locales.CmdGitStashUntracked()).Disabled(!a.canStash(true)).Chosen() {
-		a.app.post(func() { a.askStash(true) })
-	}
-	if len(g.stashes) == 0 {
-		m.Item(locales.ScmStashes()).Disabled(true)
-	} else {
-		m.Submenu(locales.ScmStashes(), a.stashMenu)
-	}
-	m.Separator()
-	if g.ghOK {
-		if pr := a.currentPR(); pr != nil {
-			if m.Item(locales.PrOpenChanges()).Chosen() {
-				a.app.post(func() { a.openPullRequest(pr.Number) })
-			}
-			if m.Item(locales.PrShowChecks()).Disabled(pr.Checks == git.ChecksNone).Chosen() {
-				a.app.post(a.openChecks)
-			}
-		}
-		if m.Item(locales.CmdGitOpenPullRequest()).Chosen() {
-			a.app.post(a.openPRPicker)
-		}
-		m.Separator()
-	}
-	if m.Item(locales.CmdGitFetch()).Disabled(g.busy != "").Chosen() {
-		a.app.post(a.fetch)
-	}
-	if m.Item(locales.CmdGitPull()).Disabled(g.busy != "").Chosen() {
-		a.app.post(a.pull)
-	}
-	if m.Item(locales.CmdGitPush()).Disabled(g.busy != "").Chosen() {
-		a.app.post(a.push)
 	}
 	m.Separator()
 	if m.Item(locales.ScmViewAsTree()).Checked(a.app.settings.ScmTree).Chosen() {
@@ -1829,6 +1248,21 @@ func (a *gitContext) scmMenu(m *ui.Menu) {
 	if m.Item(locales.ScmShowAllBranches()).Checked(a.app.settings.ScmAllBranches).Chosen() {
 		a.app.post(a.toggleAllBranches)
 	}
+	if g.ghOK {
+		m.Separator()
+		if pr := a.currentPR(); pr != nil {
+			if m.Item(locales.PrOpenChanges()).Chosen() {
+				a.app.post(func() { a.openPullRequest(pr.Number) })
+			}
+			if m.Item(locales.PrShowChecks()).Disabled(pr.Checks == git.ChecksNone).Chosen() {
+				a.app.post(a.openChecks)
+			}
+		}
+		if m.Item(locales.CmdGitOpenPullRequest()).Chosen() {
+			a.app.post(a.openPRPicker)
+		}
+	}
+	m.Separator()
 	if m.Item(locales.Refresh()).Chosen() {
 		a.app.post(func() {
 			a.git.refsGen++
@@ -1853,16 +1287,6 @@ func (a *app) smallButton(c *ui.Context, icon *ui.SVG, label string) bool {
 	return b.Clicked()
 }
 
-// groupPaths returns the paths of the files of a group: of a file
-// renamed and staged, where it was too, which unstaging puts back.
-func (a *gitContext) groupPaths(g scmGroup) []string {
-	var out []string
-	for _, e := range a.groupEntries()[g] {
-		out = append(out, entryPaths(e, g == groupStaged)...)
-	}
-	return out
-}
-
 // entryPaths returns the path of a file, and where it was renamed from
 // when staged.
 func entryPaths(e git.Entry, staged bool) []string {
@@ -1876,7 +1300,7 @@ func entryPaths(e git.Entry, staged bool) []string {
 // diff scrolls to it.
 func (a *gitContext) chooseScmFile(f *diffFile) {
 	for i, r := range a.scm.rows {
-		if !r.header && r.e.Path == f.path && (r.group == groupStaged) == (f.base == diffStaged) {
+		if !r.header && r.e.Path == f.path {
 			a.scm.row = i
 			if a.scm.section == scmChanges {
 				a.app.repositories.cursor = a.git.repo.Root + ":" + r.key
@@ -1886,17 +1310,10 @@ func (a *gitContext) chooseScmFile(f *diffFile) {
 	}
 }
 
-// openChange shows the changes of a file of the view: those staged, or
-// those not, or the three-way merge of one in conflict.
+// openChange shows one file's changes in a tab of its own: HEAD beside
+// the work tree, whatever the index holds of the file.
 func (a *gitContext) openChange(r scmRow, focus bool) {
-	switch r.group {
-	case groupMerge:
-		a.app.openMerge(r.e.Path, focus)
-	case groupStaged:
-		a.showChanges(diffTarget{path: r.e.Path, base: diffStaged}, focus)
-	default:
-		a.showChanges(diffTarget{path: r.e.Path, base: diffIndex}, focus)
-	}
+	a.showFileDiff(diffTarget{path: r.e.Path, base: diffHead}, focus)
 }
 
 // openLabel is what opening a changed file is called: a submodule opens
@@ -1914,56 +1331,6 @@ func entryIcon(p *palette, e git.Entry, name string) (*ui.SVG, ui.Color) {
 		return iconFolder, p.accent
 	}
 	return fileIcon(p, name)
-}
-
-// scmActionEntries returns the chosen files on the same side of the index
-// as r. An action on an unselected row still acts on that file alone.
-func (a *gitContext) scmActionEntries(r scmRow) []git.Entry {
-	if !a.scm.selection.Has(r.key) {
-		return []git.Entry{r.e}
-	}
-	var es []git.Entry
-	for _, row := range a.scmRows() {
-		if row.file() && a.scm.selection.Has(row.key) && (row.group == groupStaged) == (r.group == groupStaged) {
-			es = append(es, row.e)
-		}
-	}
-	return es
-}
-
-// discardChosen discards the changes of the chosen files not staged, or
-// of r alone when it is not chosen. Conflicts are left to be resolved.
-func (a *gitContext) discardChosen(r scmRow) {
-	if !a.scm.selection.Has(r.key) {
-		a.discard(r.e)
-		return
-	}
-	var es []git.Entry
-	for _, row := range a.scmRows() {
-		if row.file() && a.scm.selection.Has(row.key) && row.group != groupStaged && row.group != groupMerge {
-			es = append(es, row.e)
-		}
-	}
-	a.discard(es...)
-}
-
-// toggleStaged stages the chosen files, or unstages those already staged.
-func (a *gitContext) toggleStaged(r scmRow) {
-	var paths []string
-	seen := map[string]bool{}
-	for _, e := range a.scmActionEntries(r) {
-		for _, path := range entryPaths(e, r.group == groupStaged) {
-			if !seen[path] {
-				paths = append(paths, path)
-				seen[path] = true
-			}
-		}
-	}
-	if r.group == groupStaged {
-		a.unstage(paths...)
-	} else {
-		a.stage(paths...)
-	}
 }
 
 func (a *gitContext) stage(paths ...string) {
@@ -2254,73 +1621,21 @@ func (a *app) activePaths() []string {
 	return nil
 }
 
-// scmWorktreeMinW and scmBranchMinW are the least widths of the worktree and
-// branch buttons: an icon with its padding, and for the branch its chevron and
-// the gaps, the names shrinking to nothing. They decide whether the pull
-// request badge shows whole, so a long name does not push it to its number.
-const (
-	scmWorktreeMinW = 30
-	scmBranchMinW   = 46
-)
-
-// scmRemoteRowW is the narrowest source control row that keeps the fetch, pull
-// and push buttons beside the branch when they show no counts: their three
-// buttons and the worktree and branch buttons' least widths, with the gaps
-// between them, need about 175 DIP.
-const scmRemoteRowW = 180
-
 // scmBranchRow is the row at the top of the source control view: the
-// branch, which a click switches, and the buttons of its remote, which
-// say how far it is ahead and behind.
+// work tree and the branch checked out, which a click switches, with how
+// far it is ahead of and behind its upstream, which the review reads and
+// does not move.
 func (a *gitContext) scmBranchRow(c *ui.Context) {
-	row := ui.Row(c).Height(30).Padding(0, 8, 0, 8).Gap(2).AlignItems(ui.Center)
-	width := row.Bounds().W
+	p := a.app.pal
+	row := ui.Row(c).Height(30).Padding(0, 8, 0, 8).Gap(6).AlignItems(ui.Center)
 	row.Children(func() {
 		a.scmWorktreeButton(c, false)
 		a.scmBranchButton(c, false)
-		// The badge shows its number alone when the whole badge would leave no
-		// room beside the worktree and branch buttons at their least width: a
-		// long name shrinks to make room for it, so it does not decide.
-		short := false
-		if pr := a.currentPR(); pr != nil {
-			full, _ := c.MeasureText(0, ui.Span{Text: prBadgeLabel(pr), Size: 11.5})
-			full += 2*6 + 2
-			if pr.Checks != git.ChecksNone {
-				full += 12 + 5
-			}
-			short = width-2*8-scmWorktreeMinW-scmBranchMinW-2*2 < full
-		}
-		// The badge takes the room of its own, as last frame measured it.
-		need := a.remoteRowNeed(c)
-		if badge := a.prBadge(c, false, short); badge != nil {
-			need += badge.Bounds().W + 2
-		}
-		ui.Spacer(c)
-		// A narrow row keeps fetch, pull and push in the menu of the view's
-		// title, which has all three; publish stays, as the menu lacks it.
-		st := a.git.status
-		if width >= need || st != nil && st.Branch != "" && st.Upstream == "" {
-			a.scmActions(c)
+		if st := a.git.status; st != nil && st.Upstream != "" && (st.Behind > 0 || st.Ahead > 0) {
+			ui.Text(c, fmt.Sprintf("%d↓ %d↑", st.Behind, st.Ahead)).FontSize(11).Font(a.app.font.family).
+				TextColor(p.muted).Shrink(0)
 		}
 	})
-}
-
-// remoteRowNeed is the width the row needs to keep fetch, pull and push
-// beside the branch: scmRemoteRowW without counts, and the width of each
-// non-zero count with the gap before it.
-func (a *gitContext) remoteRowNeed(c *ui.Context) float32 {
-	need := float32(scmRemoteRowW)
-	st := a.git.status
-	if st == nil {
-		return need
-	}
-	for _, n := range []int{st.Behind, st.Ahead} {
-		if n > 0 {
-			w, _ := c.MeasureText(0, ui.Span{Text: fmt.Sprint(n), Size: 11.5, Weight: 600})
-			need += w + 3
-		}
-	}
-	return need
 }
 
 // scmBranchButton also fits in a multi-repository header.
@@ -2376,73 +1691,4 @@ func (a *gitContext) scmWorktreeButton(c *ui.Context, compact bool) {
 	if b.Clicked() {
 		a.openWorktreePicker()
 	}
-}
-
-// scmActions are the buttons of the branch's remote: fetching, and
-// pulling and pushing, which say how many commits they would bring, or
-// publishing a branch that has no upstream yet.
-func (a *gitContext) scmActions(c *ui.Context) {
-	g := a.git
-	st := g.status
-	busy := g.busy != ""
-	if len(g.remotes) == 0 {
-		return
-	}
-	if a.app.syncButton(c, "fetch", iconFetch, locales.CmdGitFetch(), 0).Disabled(busy).Clicked() {
-		a.fetch()
-	}
-	if st != nil && st.Branch != "" && st.Upstream == "" {
-		if a.app.syncButton(c, "publish", iconPush, locales.ScmPublishBranch(), 0).Disabled(busy).Clicked() {
-			a.push()
-		}
-		return
-	}
-	behind, ahead := 0, 0
-	if st != nil {
-		behind, ahead = st.Behind, st.Ahead
-	}
-	pull, push := locales.CmdGitPull(), locales.CmdGitPush()
-	if behind > 0 {
-		pull = locales.ScmPullCount(behind)
-	}
-	if ahead > 0 {
-		push = locales.ScmPushCount(ahead)
-	}
-	if a.app.syncButton(c, "pull", iconPull, pull, behind).Disabled(busy).Clicked() {
-		a.pull()
-	}
-	if a.app.syncButton(c, "push", iconPush, push, ahead).Disabled(busy).Clicked() {
-		a.push()
-	}
-}
-
-// syncButton is a button of the branch's remote, with the count of the
-// commits it would move beside its icon when there are any.
-func (a *app) syncButton(c *ui.Context, key string, icon *ui.SVG, label string, count int) ui.Element {
-	p := a.pal
-	b := ui.ButtonBase(c.Key("sync:"+key)).Height(24).MinWidth(26).Padding(0, 5).Gap(3).Radius(5).
-		Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
-	col := p.muted
-	if count > 0 {
-		col = p.accent
-		b.Background(p.accent.Alpha(0.12))
-	}
-	if b.Hovered() || b.Pressed() {
-		b.Background(p.hover)
-		if count > 0 {
-			b.Background(p.accent.Alpha(0.2))
-		}
-		if count == 0 {
-			col = p.text
-		}
-	}
-	b.Transition(hoverFade)
-	pressPose(b)
-	b.Children(func() {
-		ui.Icon(c, icon).FontSize(14).TextColor(col)
-		if count > 0 {
-			ui.Text(c, fmt.Sprint(count)).FontSize(11.5).FontWeight(600).TextColor(col)
-		}
-	})
-	return b
 }

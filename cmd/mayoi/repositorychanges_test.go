@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,11 +13,8 @@ import (
 )
 
 func TestRepositoryHeaderSeparatesSelectionAndExpansion(t *testing.T) {
-	hs, sub, parent := submoduleHarness(t)
+	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
-	draft := "keep this module draft"
-	sub.git.message = draft
-	before := parent("rev-parse", "HEAD")
 	if err := hs.tt.Click(locales.ScmSelectRepository(sub.label())); err != nil {
 		t.Fatal(err)
 	}
@@ -29,21 +27,15 @@ func TestRepositoryHeaderSeparatesSelectionAndExpansion(t *testing.T) {
 		t.Fatal(err)
 	}
 	hs.settle()
-	if !sub.changesExpanded() || !hs.tt.HasText(locales.ScmCommitMessage()) || sub.git.message != draft || !hs.tt.HasText(locales.DiffNoChanges()) {
-		t.Fatalf("expanded clean repository lost its draft or clean state: %q", hs.tt.Texts())
-	}
-	// An expanded clean repository has no changes to commit.
-	hs.tt.Click(locales.CmdGitCommit())
-	hs.settle()
-	if parent("rev-parse", "HEAD") != before || sub.git.message != draft {
-		t.Fatal("clean commit button changed a repository or its draft")
+	if !sub.changesExpanded() || !hs.tt.HasText(locales.DiffNoChanges()) {
+		t.Fatalf("expanded clean repository lost its clean state: %q", hs.tt.Texts())
 	}
 	if err := hs.tt.Click(locales.ScmToggleRepository(sub.label())); err != nil {
 		t.Fatal(err)
 	}
 	hs.settle()
-	if sub.changesExpanded() || a.repositories.selected != sub.git.repo.Root || sub.git.message != draft {
-		t.Fatal("collapse changed the selected repository or its draft")
+	if sub.changesExpanded() || a.repositories.selected != sub.git.repo.Root {
+		t.Fatal("collapse changed the selected repository")
 	}
 	// A user's collapse choice survives subsequent Git status updates.
 	if err := os.WriteFile(filepath.Join(sub.git.repo.Root, "module.txt"), []byte("changed\n"), 0o644); err != nil {
@@ -103,18 +95,18 @@ func TestRepositoryChangeCursorSurvivesStatusInsertion(t *testing.T) {
 		t.Fatal(err)
 	}
 	hs.settle()
-	// A filesystem update inserts a row before the keyboard cursor. Space
-	// must still stage the selected file, rather than the file at its old index.
+	// A filesystem update inserts a row before the keyboard cursor: it
+	// stays with the file it chose, not with the index it was at.
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("new\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	a.gitChanged()
 	settleRepositories(t, hs, 2)
-	hs.key(0, ui.KeySpace)
-	settleRepositories(t, hs, 2)
-	staged := sub.groupEntries()[groupStaged]
-	if len(staged) != 1 || filepath.Base(staged[0].Path) != "c.txt" || len(a.rootRepository().groupEntries()[groupStaged]) != 0 {
-		t.Fatalf("status insertion redirected the keyboard action: %+v", staged)
+	ctx := sub.changesContext()
+	rows := ctx.scmRows()
+	at := slices.IndexFunc(rows, func(r scmRow) bool { return r.file() && r.e.Path == filepath.Join(root, "c.txt") })
+	if at < 0 || ctx.scm.row != at {
+		t.Fatalf("cursor %d, want the row of c.txt at %d", ctx.scm.row, at)
 	}
 }
 
@@ -140,11 +132,11 @@ func TestRepositoryChangeCursorFollowsDiff(t *testing.T) {
 	a.selectRepository(a.git.repo.Root)
 	a.chooseScmFile(&diffFile{path: filepath.Join(root, "c.txt"), repoRoot: root, base: diffIndex})
 	hs.settle()
-	hs.key(0, ui.KeySpace)
-	settleRepositories(t, hs, 2)
-	staged := sub.groupEntries()[groupStaged]
-	if len(staged) != 1 || filepath.Base(staged[0].Path) != "c.txt" || a.repositories.selected != a.git.repo.Root {
-		t.Fatalf("diff navigation lost the module cursor or changed history: %+v", staged)
+	ctx := sub.changesContext()
+	rows := ctx.scmRows()
+	at := slices.IndexFunc(rows, func(r scmRow) bool { return r.file() && r.e.Path == filepath.Join(root, "c.txt") })
+	if at < 0 || ctx.scm.row != at || a.repositories.selected != a.git.repo.Root {
+		t.Fatalf("diff navigation lost the module cursor or changed history: row %d of %d, chosen %q", ctx.scm.row, len(rows), a.repositories.selected)
 	}
 }
 
@@ -219,8 +211,11 @@ func TestRepositoryHeaderUsesActualWidth(t *testing.T) {
 	for range 3 {
 		step(tt)
 	}
-	if !tt.HasText("packages") || !tt.HasText(locales.CmdGitFetch()) {
-		t.Fatal("wide header did not restore its path and remote controls")
+	if !tt.HasText("packages") {
+		t.Fatal("wide header did not restore its path")
+	}
+	if tt.HasText(locales.CmdGitFetch()) {
+		t.Fatal("the review's header shows remote actions")
 	}
 }
 
@@ -233,14 +228,14 @@ func TestRepositoryChangesFitContent(t *testing.T) {
 	if !ok || history.Y > 200 {
 		t.Fatalf("clean repositories left empty space above history: %v (%v)", history, ok)
 	}
+	clean := history.Y
 	if err := tt.Click(locales.ScmToggleRepository(sub.label())); err != nil {
 		t.Fatal(err)
 	}
 	hs.settle()
-	input, ok := tt.Find(locales.ScmCommitMessage())
 	expanded, _ := tt.Find("COMMITS")
-	if !ok || expanded.Y <= input.Y+input.H || expanded.Y >= 450 {
-		t.Fatalf("expanded draft did not size the changes pane: input=%v, history=%v", input, expanded)
+	if expanded.Y <= clean+20 || expanded.Y >= 450 {
+		t.Fatalf("expanded clean repository did not size the changes pane: clean=%v, history=%v", clean, expanded)
 	}
 	for i := range 40 {
 		if err := os.WriteFile(filepath.Join(sub.git.repo.Root, fmt.Sprintf("new-%02d.txt", i)), []byte("new\n"), 0o644); err != nil {
@@ -287,62 +282,17 @@ func TestRepositoryKeysFromHeader(t *testing.T) {
 	if sub.changesUI.selection.Len() != 1 {
 		t.Fatalf("Shift+Down from the module header chose %d files", sub.changesUI.selection.Len())
 	}
-	// Select All must also work directly from a non-file row, and retain a
-	// file cursor for the next keyboard action.
-	for i, row := range a.repositoryChangeRows(a.rootRepositoryList()) {
-		if row.kind == repositoryCommit && row.repo.git == sub.git {
-			a.repositories.row = i
-			break
-		}
-	}
-	hs.settle()
+	// Select All must also work directly from a non-file row, and stay in
+	// the repository of the row the keys went to.
 	hs.command("selectAll")
-	hs.key(0, ui.KeySpace)
 	settleRepositories(t, hs, 2)
-	if len(sub.groupEntries()[groupStaged]) != 2 || len(a.rootRepository().groupEntries()[groupStaged]) != 0 {
-		t.Fatal("keyboard actions from a header did not remain in its repository")
-	}
-}
-
-func TestRepositoryStageButtonKeepsCursor(t *testing.T) {
-	hs, sub, _ := submoduleHarness(t)
-	a := hs.a
-	a.window.ScmChangesRatio = 0.8
-	for _, name := range []string{"b.txt", "c.txt"} {
-		if err := os.WriteFile(filepath.Join(sub.git.repo.Root, name), []byte("new\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a.gitChanged()
-	settleRepositories(t, hs, 2)
-	box, ok := hs.tt.Find("c.txt")
-	if !ok {
-		t.Fatal("missing module file")
-	}
-	hs.tt.Move(box.X+box.W/2, box.Y+box.H/2)
-	hs.settle()
-	if err := hs.tt.Click(locales.StageChanges()); err != nil {
-		t.Fatal(err)
-	}
-	settleRepositories(t, hs, 2)
-	staged := sub.groupEntries()[groupStaged]
-	if len(staged) != 1 || filepath.Base(staged[0].Path) != "c.txt" || len(a.rootRepository().groupEntries()[groupStaged]) != 0 {
-		t.Fatalf("stage button did not stage only c.txt in its repository: %+v", staged)
-	}
-	rows := a.repositoryChangeRows(a.rootRepositoryList())
-	if i := a.repositories.row; i >= 0 && i < len(rows) {
-		r := rows[i]
-		if r.kind != repositoryEntry {
-			t.Fatal("staging c.txt left its old index on a non-file row")
-		}
-		if row := r.repo.scmRows()[r.at]; !row.file() || filepath.Base(row.e.Path) != "c.txt" {
-			t.Fatalf("staging c.txt moved the cursor to %+v", row)
-		}
+	if sub.changesUI.selection.Len() != 2 || a.rootRepository().changesUI.selection.Len() != 0 {
+		t.Fatal("Select All from a header did not remain in its repository")
 	}
 }
 
 func TestRepositoryChangesScrollContinuouslyAndPinHeaders(t *testing.T) {
-	hs, sub, parent := submoduleHarness(t)
+	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	hs.tt.SetSize(1200, 1000)
 	a.window.SidebarWidth = 320
@@ -378,8 +328,8 @@ func TestRepositoryChangesScrollContinuouslyAndPinHeaders(t *testing.T) {
 	if !found {
 		t.Fatal("continuous scrolling never reached the module")
 	}
-	// Move past the module's commit box to its long file list. Its header
-	// stays pinned, replacing the parent's at the same top edge.
+	// Move past the module's change list. Its header stays pinned,
+	// replacing the parent's at the same top edge.
 	hs.tt.Scroll(150, 240, 0, 250)
 	hs.settle()
 	moduleHeader, ok := hs.tt.Find(locales.ScmSelectRepository(sub.label()))
@@ -387,8 +337,8 @@ func TestRepositoryChangesScrollContinuouslyAndPinHeaders(t *testing.T) {
 		t.Fatalf("module repository header did not stick: %v (%v)", moduleHeader, ok)
 	}
 	hs.shot("submodules-continuous-scroll")
-	// Select a visible module range with the keyboard and stage it while
-	// parent history is pinned. Neither the selection nor staging crosses roots.
+	// Select a visible module range with the keyboard while parent history
+	// is pinned. The selection stays in its repository.
 	a.selectRepository(a.git.repo.Root)
 	first, last := a.repositories.changes.Visible()
 	rows := a.repositoryChangeRows(a.rootRepositoryList())
@@ -412,13 +362,9 @@ func TestRepositoryChangesScrollContinuouslyAndPinHeaders(t *testing.T) {
 		}
 		hs.settle()
 		hs.key(ui.Shift, ui.KeyDown)
-		hs.key(0, ui.KeySpace)
 		settleRepositories(t, hs, 2)
-		if len(sub.groupEntries()[groupStaged]) != 2 || len(a.rootRepository().groupEntries()[groupStaged]) != 0 {
-			t.Fatalf("shared list range action: module staged=%d, parent staged=%d, module selection=%d, cursor=%d, shared cursor=%d", len(sub.groupEntries()[groupStaged]), len(a.rootRepository().groupEntries()[groupStaged]), sub.changesUI.selection.Len(), sub.changesUI.row, a.repositories.row)
-		}
-		if strings.TrimSpace(parent("diff", "--cached", "--name-only")) != "" {
-			t.Fatal("module range action staged files in the parent")
+		if sub.changesUI.selection.Len() != 2 || a.rootRepository().changesUI.selection.Len() != 0 {
+			t.Fatalf("shared list range choice crossed repositories: module selection=%d, parent selection=%d, cursor=%d, shared cursor=%d", sub.changesUI.selection.Len(), a.rootRepository().changesUI.selection.Len(), sub.changesUI.row, a.repositories.row)
 		}
 		return
 	}
@@ -433,23 +379,23 @@ func repositoryGroupScrollFixture(t *testing.T) (*harness, *gitContext) {
 	a.window.SidebarWidth = 340
 	a.window.ScmChangesRatio = 0.7
 	root := sub.git.repo.Root
-	for _, prefix := range []string{"staged", "working"} {
-		for i := range 40 {
-			if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%s-%02d.txt", prefix, i)), []byte("base\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
+	for i := range 80 {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("working-%02d.txt", i)), []byte("base\n"), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 	gitIn(t, root, "add", ".")
 	gitIn(t, root, "commit", "-qm", "group fixture")
-	for _, prefix := range []string{"staged", "working", "untracked"} {
-		for i := range 40 {
-			if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%s-%02d.txt", prefix, i)), []byte("changed\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
+	for i := range 80 {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("working-%02d.txt", i)), []byte("changed\n"), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	gitIn(t, root, "add", "--", ":(glob)staged-*.txt")
+	for i := range 40 {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("untracked-%02d.txt", i)), []byte("new\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	a.gitChanged()
 	settleRepositories(t, hs, 2)
 	if err := hs.tt.Click(locales.ScmToggleRepository(a.rootRepository().label())); err != nil {
@@ -473,50 +419,43 @@ func expectPinnedRepositoryGroup(t *testing.T, hs *harness, sub *gitContext, gro
 	return groupBox
 }
 
-func TestRepositoryChangeGroupsStayPinned(t *testing.T) {
-	hs, sub := repositoryGroupScrollFixture(t)
-	hs.tt.Scroll(150, 240, 0, 350)
-	hs.settle()
-	expectPinnedRepositoryGroup(t, hs, sub, groupStaged)
-	hs.shot("submodules-pinned-staged")
-	hs.tt.Scroll(150, 240, 0, 800)
-	hs.settle()
-	expectPinnedRepositoryGroup(t, hs, sub, groupChanges)
-	hs.shot("submodules-pinned-changes")
-	// Collapsing the floating header must toggle its own repository once.
-	if err := hs.tt.Click(sub.label() + " · " + groupName(groupChanges)); err != nil {
-		t.Fatal(err)
+// scrollUntilPinned scrolls the changes list until the group named pins
+// beneath its repository's header, and returns the group's box.
+func scrollUntilPinned(t *testing.T, hs *harness, sub *gitContext, group scmGroup) ui.Rect {
+	t.Helper()
+	name := sub.label() + " · " + groupName(group)
+	for range 40 {
+		if b, ok := hs.tt.Find(name); ok {
+			header, ok := hs.tt.Find(locales.ScmSelectRepository(sub.label()))
+			if ok && b.Y >= header.Y+header.H && b.Y <= header.Y+header.H+12 {
+				return b
+			}
+		}
+		hs.tt.Scroll(150, 240, 0, 200)
+		hs.settle()
 	}
-	hs.settle()
-	if !sub.changesUI.collapsed[groupChanges] || hs.a.rootRepository().scm.collapsed[groupChanges] {
-		t.Fatal("floating header did not collapse only the module's group")
-	}
+	return expectPinnedRepositoryGroup(t, hs, sub, group)
 }
 
-func TestRepositoryPinnedGroupActionsKeepTheirRepository(t *testing.T) {
+func TestRepositoryChangeGroupsStayPinned(t *testing.T) {
 	hs, sub := repositoryGroupScrollFixture(t)
-	a := hs.a
-	a.selectRepository(a.git.repo.Root)
-	hs.tt.Scroll(150, 240, 0, 1150)
-	hs.settle()
-	group := expectPinnedRepositoryGroup(t, hs, sub, groupChanges)
-	hs.tt.Move(220, group.Y+group.H/2)
-	hs.settle()
-	if err := hs.tt.Click(locales.CmdGitStageAll()); err != nil {
+	scrollUntilPinned(t, hs, sub, groupChanged)
+	hs.shot("submodules-pinned-changed")
+	scrollUntilPinned(t, hs, sub, groupNew)
+	hs.shot("submodules-pinned-untracked")
+	// Collapsing the floating header must toggle its own repository once.
+	if err := hs.tt.Click(sub.label() + " · " + groupName(groupNew)); err != nil {
 		t.Fatal(err)
 	}
-	settleRepositories(t, hs, 2)
-	groups := sub.groupEntries()
-	if len(groups[groupStaged]) != 80 || len(groups[groupChanges]) != 0 || len(groups[groupUntracked]) != 40 || len(a.rootRepository().groupEntries()[groupStaged]) != 0 {
-		t.Fatalf("floating Changes action crossed its group or repository: staged=%d working=%d untracked=%d", len(groups[groupStaged]), len(groups[groupChanges]), len(groups[groupUntracked]))
+	hs.settle()
+	if !sub.changesUI.collapsed[groupNew] || hs.a.rootRepository().scm.collapsed[groupNew] {
+		t.Fatal("floating header did not collapse only the module's group")
 	}
 }
 
 func TestRepositoryPinnedGroupLeavesKeyboardChoiceVisible(t *testing.T) {
 	hs, sub := repositoryGroupScrollFixture(t)
-	hs.tt.Scroll(150, 240, 0, 1150)
-	hs.settle()
-	expectPinnedRepositoryGroup(t, hs, sub, groupChanges)
+	scrollUntilPinned(t, hs, sub, groupChanged)
 	if err := hs.tt.ClickWith(ui.Shift, "working-15.txt"); err != nil {
 		t.Fatal(err)
 	}
@@ -524,7 +463,7 @@ func TestRepositoryPinnedGroupLeavesKeyboardChoiceVisible(t *testing.T) {
 	for range 13 {
 		hs.key(0, ui.KeyUp)
 	}
-	group := expectPinnedRepositoryGroup(t, hs, sub, groupChanges)
+	group := expectPinnedRepositoryGroup(t, hs, sub, groupChanged)
 	file, ok := hs.tt.Find("working-02.txt")
 	if !ok || file.Y < group.Y+group.H {
 		t.Fatalf("keyboard choice hidden behind the floating group: file=%v (%v), group=%v", file, ok, group)
@@ -545,23 +484,27 @@ func TestRepositoryPinnedGroupStopsAtNextRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	hs.settle()
-	hs.tt.Scroll(150, 240, 0, 500)
-	hs.settle()
-	expectPinnedRepositoryGroup(t, hs, a.rootRepository(), groupUntracked)
-	// The module's commit input sits between repository and group headers.
-	// The parent's floating group must leave it clear during the handoff.
-	hs.tt.Scroll(150, 240, 0, 1500)
-	hs.settle()
+	scrollUntilPinned(t, hs, a.rootRepository(), groupNew)
+	// The module's group header sits between its repository header and its
+	// files. The parent's floating group must leave both clear in the handoff.
+	for range 40 {
+		header, ok := hs.tt.Find(locales.ScmSelectRepository(sub.label()))
+		if ok && header.Y <= 110 {
+			break
+		}
+		hs.tt.Scroll(150, 240, 0, 400)
+		hs.settle()
+	}
 	header, ok := hs.tt.Find(locales.ScmSelectRepository(sub.label()))
 	if !ok || header.Y > 110 {
 		t.Fatalf("next repository did not reach the top: %v (%v)", header, ok)
 	}
-	if _, ok := hs.tt.Find(a.rootRepository().label() + " · " + groupName(groupUntracked)); ok {
+	if _, ok := hs.tt.Find(a.rootRepository().label() + " · " + groupName(groupNew)); ok {
 		t.Fatal("previous repository's floating group covered the next repository")
 	}
-	input, ok := hs.tt.Find(locales.ScmCommitMessage())
-	if !ok || input.Y+input.H <= header.Y+header.H {
-		t.Fatalf("next repository's commit input is obscured: %v (%v)", input, ok)
+	group, ok := hs.tt.Find(sub.label() + " · " + groupName(groupChanged))
+	if !ok || group.Y+group.H <= header.Y+header.H {
+		t.Fatalf("next repository's group header is obscured: %v (%v)", group, ok)
 	}
 	hs.shot("submodules-pinned-handoff")
 }

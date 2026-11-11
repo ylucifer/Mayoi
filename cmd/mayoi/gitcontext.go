@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mayoi/internal/bg"
 	"mayoi/internal/git"
+	"mayoi/locales"
 )
 
 // gitContext binds source control state, UI and asynchronous commands to a
@@ -313,6 +314,23 @@ func (a *gitContext) showChanges(target diffTarget, focus bool) {
 		a.app.showChanges(target, focus, a.git.repo.Root)
 	}
 }
+
+// showFileDiff shows one file's changes in a tab of its own, as the
+// review's source control opens them.
+func (a *gitContext) showFileDiff(target diffTarget, focus bool) {
+	if a.git.repo != nil {
+		a.app.showFileDiff(target, focus, a.git.repo.Root)
+	}
+}
+
+// showCommitFileDiff shows a commit's changes of one file in a tab of
+// its own, as the history's files open them.
+func (a *gitContext) showCommitFileDiff(cm git.Commit, path string, focus bool) *diffView {
+	if a.git.repo != nil {
+		return a.app.showCommitFileDiff(cm, path, focus, a.git.repo.Root)
+	}
+	return nil
+}
 func (a *gitContext) openChangesTab(focus bool) *diffView {
 	if a.git.repo == nil {
 		return nil
@@ -335,6 +353,29 @@ func (a *gitContext) previewCommit(cm git.Commit) *diffView {
 // A controller captured by a dialog must not start work on a folder opened
 // later, even though the root gitState lives at the same window address.
 func (a *gitContext) live() bool { return a.git.repo != nil && a.git.repo == a.identity }
+
+// bindPanelDialogs keeps the dialogs a view opens tied to the repository
+// where their command was chosen. A folder switch may leave a captured
+// callback alive until the next frame.
+func (a *gitContext) bindPanelDialogs(repo *git.Repo) {
+	if pr := a.app.prompt; pr != nil {
+		done := pr.done
+		pr.done = func(value string) string {
+			if a.git.repo != repo {
+				return locales.PanelRepoChanged()
+			}
+			return done(value)
+		}
+	}
+	if cf := a.app.confirm; cf != nil {
+		run := cf.run
+		cf.run = func() {
+			if a.git.repo == repo && run != nil {
+				run()
+			}
+		}
+	}
+}
 
 // repositoryQuestion identifies the target before a destructive action in a
 // window that contains more than one repository, including Auto mode.

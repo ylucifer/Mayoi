@@ -48,9 +48,10 @@ const (
 )
 
 // showsCommitFiles reports whether a diff shows the panel of its files:
-// a commit's, once it has files, when the panel is open.
+// a commit's, once it has files, when the panel is open. A diff opened
+// for one file shows no panel: it has the one file alone.
 func (a *app) showsCommitFiles(v *diffView) bool {
-	return v.commit != nil && len(v.files) > 0 && a.window.CommitFilesOpen
+	return v.only == nil && v.commit != nil && len(v.files) > 0 && a.window.CommitFilesOpen
 }
 
 // toggleCommitFiles shows the panel of the files of commits' tabs, or
@@ -325,27 +326,11 @@ func (a *app) commitFileLabel(c *ui.Context, e git.Entry, tree bool, rel string)
 }
 
 // commitFilesRead is what was read of the files a commit of the history
-// changed, for its rows in source control.
+// changed, for the pane below the history.
 type commitFilesRead struct {
 	files   []git.CommitFile
 	loading bool
 	err     string
-}
-
-// toggleCommitOpen shows the files a commit of the history changed under
-// its row, read once, or hides them.
-func (a *gitContext) toggleCommitOpen(cm git.Commit) {
-	s := a.scm
-	if s.openCommits == nil {
-		s.openCommits = map[string]bool{}
-	}
-	if s.openCommits[cm.Hash] {
-		delete(s.openCommits, cm.Hash)
-	} else {
-		s.openCommits[cm.Hash] = true
-		a.readCommitFiles(cm)
-	}
-	s.commitsGen++
 }
 
 // readCommitFiles reads the files a commit changed, in the background,
@@ -369,7 +354,7 @@ func (a *gitContext) readCommitFiles(cm git.Commit) {
 			if err != nil {
 				read.err = errorLine(err)
 			}
-			s.commitsGen++
+			a.app.invalidate()
 		})
 	})
 }
@@ -411,115 +396,4 @@ func (a *gitContext) commitFileRows(rows []scmRow, cm *git.Commit, at int) []scm
 		rows = append(rows, r)
 	}
 	return rows
-}
-
-// showCommitFile shows a commit's changes scrolled to a file of it: in
-// the preview tab, the keyboard staying where it is, or kept in a tab of
-// its own, focused.
-func (a *gitContext) showCommitFile(cm git.Commit, path string, keep bool) {
-	var v *diffView
-	if keep {
-		v = a.showCommit(cm, true)
-	} else {
-		v = a.previewCommit(cm)
-	}
-	if v != nil {
-		v.reveal = &diffTarget{path: path, any: true}
-		v.changed()
-	}
-}
-
-// scmCommitFile is a row under a commit of the history whose files show:
-// the lanes of the graph running past it, then a folder of the files, a
-// file, which a click shows in the commit's changes, or a note.
-func (a *gitContext) scmCommitFile(c *ui.Context, i int, r scmRow, action *func()) {
-	p := a.app.pal
-	cm := r.under
-	graph := a.historyGraph()
-	var gr *graphRow
-	if r.at >= 0 && r.at < len(graph) {
-		gr = &graph[r.at]
-	}
-	lanes := min(graphLanes(graph), graphMaxLanes)
-	tree := a.app.settings.ScmTree && r.note == ""
-	row := ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Height(22).Padding(0, 4, 0, 6)
-	a.scmFade(c, row, r.key)
-	clicked := row.Clicked()
-	if r.dir == "" && r.note == "" {
-		row.Tooltip(a.git.repo.Rel(r.e.Path))
-		row.ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.CmdGitOpenChanges()).Chosen() {
-				*action = func() { a.showCommitFile(*cm, r.e.Path, true) }
-			}
-			if m.Item(openLabel(r.e)).Disabled(r.e.X == 'D').Chosen() {
-				*action = func() { a.app.openPath(r.e.Path, true) }
-			}
-		})
-	}
-	row.Children(func() {
-		ui.Box(c).Size(12, 22).Shrink(0) // under the commit's arrow
-		ui.Box(c).Size(graphLaneW*float32(lanes-1)+12, 22).Shrink(0).Draw(func(pt *ui.Painter, b ui.Rect) {
-			if gr != nil {
-				a.app.paintGraphThrough(pt, b, gr)
-			}
-		})
-		indent := float32(0)
-		if tree {
-			indent = treeIndent(r.depth) - 4
-			if r.dir == "" {
-				indent += 16
-			}
-		}
-		inner := ui.Row(c).Grow(1).Shrink(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Height(22).Padding(0, 0, 0, indent)
-		if tree && r.depth > 0 {
-			inner.Draw(func(pt *ui.Painter, b ui.Rect) {
-				for k := range r.depth {
-					pt.Fill(ui.Rect{X: b.X + treeIndent(k) + 2, Y: b.Y, W: 1, H: b.H}, p.guide, 0)
-				}
-			})
-		}
-		inner.Children(func() {
-			switch {
-			case r.note != "":
-				ui.Text(c, r.note).FontSize(12).TextColor(p.faint).SingleLine().Shrink(1)
-			case r.dir != "":
-				closed := a.scm.closedDirs[r.key]
-				folder := iconFolderOpen
-				if closed {
-					folder = iconFolder
-				}
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
-					chevron(c, !closed).FontSize(12).TextColor(p.muted)
-					ui.Icon(c, folder).FontSize(14).TextColor(p.accent).Margin(0, 2, 0, 0)
-					ui.Text(c, r.name).FontSize(13).TextColor(p.text).SingleLine().Shrink(1)
-				})
-			default:
-				a.app.commitFileLabel(c, r.e, tree, a.git.repo.Rel(r.e.Path))
-			}
-		})
-	})
-	if clicked && *action == nil && r.note == "" {
-		*action = func() {
-			a.scm.selection.Clear()
-			a.scm.anchor = ""
-			a.scm.row = i
-			if r.dir != "" {
-				a.toggleDir(r)
-				return
-			}
-			a.showCommitFile(*cm, r.e.Path, false)
-		}
-	}
-}
-
-// paintGraphThrough paints the lanes of the graph that run on below a
-// commit's row straight down past a row under it.
-func (a *app) paintGraphThrough(pt *ui.Painter, b ui.Rect, gr *graphRow) {
-	for i, l := range gr.below {
-		if l.hash == "" {
-			continue
-		}
-		x := b.X + 6 + graphLaneW*float32(min(i, graphMaxLanes-1))
-		pt.Fill(ui.Rect{X: x - 0.75, Y: b.Y, W: 1.5, H: b.H}, graphColor(a.pal, l.color), 0)
-	}
 }

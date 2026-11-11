@@ -225,7 +225,7 @@ func TestSourceControlStagesAndCommits(t *testing.T) {
 	if !hs.tt.HasText("SOURCE CONTROL") && !hs.tt.HasText("GIT") {
 		t.Errorf("no title: %q", hs.tt.Texts())
 	}
-	for _, s := range []string{"CHANGES", "UNTRACKED", "main.go", "notes.txt", "go.mod"} {
+	for _, s := range []string{"CHANGED", "UNTRACKED", "main.go", "notes.txt", "go.mod"} {
 		if !hs.tt.HasText(s) {
 			t.Errorf("no %q: %q", s, hs.tt.Texts())
 		}
@@ -511,7 +511,7 @@ func TestRenamesAndDiscardingOpenFiles(t *testing.T) {
 		t.Fatalf("after staging all: %+v", g)
 	}
 	// Unstaging a file renamed puts back where it was.
-	a.toggleStaged(scmRow{group: groupStaged, e: g[groupStaged][0]})
+	a.unstage(entryPaths(g[groupStaged][0], true)...)
 	hs.settleGit()
 	if st := strings.TrimSpace(git("status", "--short")); st != "D go.mod\n?? go2.mod" {
 		t.Errorf("status %q", st)
@@ -591,7 +591,7 @@ func TestDiffTab(t *testing.T) {
 		t.Fatalf("tab %+v", tab)
 	}
 	v := tab.diff
-	file := diffFileOf(v, hs.path("main.go"), diffIndex)
+	file := diffFileOf(v, hs.path("main.go"), diffHead)
 	if file == nil {
 		t.Fatalf("files %v", v.files)
 	}
@@ -700,7 +700,8 @@ func TestDiffScrollsToTheFileChosen(t *testing.T) {
 		t.Errorf("the file chosen was not read: near %v, scroll %v, rows %d", v.near, v.scroll.Y, len(v.rows))
 	}
 	// The source control view chose it too.
-	if r := a.scm.rows[a.scm.row]; r.e.Path != hs.path("f25.txt") {
+	cctx := a.repository().changesContext()
+	if r := cctx.scm.rows[cctx.scm.row]; r.e.Path != hs.path("f25.txt") {
 		t.Errorf("scm chose %q", r.e.Path)
 	}
 	// A file both staged and changed since: its staged changes, or those
@@ -953,7 +954,7 @@ func TestDiffOfEveryFile(t *testing.T) {
 	}
 }
 
-func TestCommitButtonAndUndo(t *testing.T) {
+func TestCommitAndUndo(t *testing.T) {
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a := hs.a
@@ -962,18 +963,12 @@ func TestCommitButtonAndUndo(t *testing.T) {
 	if !hs.tt.HasText("No Changes") {
 		t.Errorf("a clean work tree does not say so: %q", hs.tt.Texts())
 	}
-	// Nothing staged: the button commits all, once asked.
+	// Nothing staged: committing asks to stage everything, and its toast
+	// undoes the commit, keeping its changes staged and its message.
 	os.WriteFile(hs.path("main.go"), []byte("package main\n"), 0o644)
 	hs.settleGit()
-	if !hs.tt.HasText("Commit All") {
-		t.Fatalf("no Commit All: %q", hs.tt.Texts())
-	}
 	a.git.message = "trim main"
-	hs.settle()
-	if err := hs.tt.Click("Commit All"); err != nil {
-		t.Fatal(err)
-	}
-	hs.settle()
+	a.commit(false)
 	if a.confirm == nil {
 		t.Fatal("no question")
 	}
@@ -986,8 +981,6 @@ func TestCommitButtonAndUndo(t *testing.T) {
 	if !hs.tt.HasText("Committed “trim main” to main") {
 		t.Errorf("no word of the commit: %q", hs.tt.Texts())
 	}
-	// Undoing it, from the toast, keeps its changes staged, and its
-	// message to commit again.
 	if err := hs.tt.Click("Undo"); err != nil {
 		t.Fatal(err)
 	}
@@ -1001,10 +994,17 @@ func TestCommitButtonAndUndo(t *testing.T) {
 	if g := a.groupEntries(); len(g[groupStaged]) != 1 {
 		t.Errorf("groups %v", g)
 	}
-	if !hs.tt.HasText("Commit") || hs.tt.HasText("Commit All") {
-		t.Errorf("with changes staged, the button commits them: %q", hs.tt.Texts())
+	// With changes staged, committing them asks nothing.
+	a.git.message = "trim main, again"
+	a.commit(false)
+	hs.settleGit()
+	if log := git("log", "--format=%s", "-1"); strings.TrimSpace(log) != "trim main, again" {
+		t.Fatalf("log %q", log)
 	}
 	// An Undo offered for a commit does not undo one made since.
+	os.WriteFile(hs.path("main.go"), []byte("package main // once more\n"), 0o644)
+	hs.settleGit()
+	a.stage(hs.path("main.go"))
 	a.git.message = "again"
 	a.commit(false)
 	hs.settleGit()
@@ -1023,24 +1023,6 @@ func TestCommitButtonAndUndo(t *testing.T) {
 	}
 }
 
-func TestSubjectLength(t *testing.T) {
-	hs := newHarness(t, true)
-	hs.gitRepo()
-	a := hs.a
-	a.run("view.scm")
-	hs.settleGit()
-	a.git.message = strings.Repeat("a", 50)
-	hs.settle()
-	if hs.tt.HasText("50/72") {
-		t.Errorf("a short summary is counted")
-	}
-	a.git.message = strings.Repeat("a", 80) + "\n\nbody"
-	hs.settle()
-	if !hs.tt.HasText("80/72") || !hs.tt.HasText("Summary is long") {
-		t.Errorf("a long summary is not counted: %q", hs.tt.Texts())
-	}
-}
-
 func TestHistoryAndCommitTabs(t *testing.T) {
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
@@ -1053,15 +1035,30 @@ func TestHistoryAndCommitTabs(t *testing.T) {
 	if len(a.git.history) != 2 {
 		t.Fatalf("history %+v", a.git.history)
 	}
-	for _, s := range []string{"COMMITS", "Trim main", "first"} {
+	// The history tab lists the commits of the branch; a click on one
+	// chooses it, and the pane below lists the files it changed.
+	a.window.ScmTab = "history"
+	hs.settleGit()
+	hs.settle()
+	for _, s := range []string{"Trim main", "first"} {
 		if !hs.tt.HasText(s) {
 			t.Errorf("no %q: %q", s, hs.tt.Texts())
 		}
 	}
-	// A click on a commit shows its changes in a tab of its own.
 	if err := hs.tt.Click("Trim main"); err != nil {
 		t.Fatal(err)
 	}
+	for range 100 {
+		hs.settle()
+		if r := a.scm.commitFiles[a.git.history[0].Hash]; r != nil && !r.loading {
+			break
+		}
+	}
+	if a.scm.commit != a.git.history[0].Hash {
+		t.Fatalf("the commit chosen is %q", a.scm.commit)
+	}
+	// A commit previewed shows its changes in a tab of its own.
+	a.previewCommit(a.git.history[0])
 	hs.settleGit()
 	hs.settle()
 	tab := a.activeTab()
@@ -1768,10 +1765,6 @@ func TestScmMenuChosenAway(t *testing.T) {
 		hs.settleGit()
 		if a.settings.ScmAllBranches != want {
 			t.Errorf("all branches %v, want %v", a.settings.ScmAllBranches, want)
-		}
-		// Off the header, its toggle shows only while on.
-		if got := hs.tt.HasText("Show Current Branch Only"); got != want {
-			t.Errorf("toggle shown %v with all branches %v: %q", got, want, tt.Texts())
 		}
 	}
 }

@@ -27,14 +27,6 @@ type stashPicker struct {
 	moved    bool
 }
 
-// stashLabel names a stash in a menu: its message, and its branch.
-func stashLabel(s git.Stash) string {
-	if s.Branch == "" {
-		return s.Message
-	}
-	return s.Message + " · " + s.Branch
-}
-
 // canStash reports whether there is something to stash: a tracked file
 // changed, or any file when untracked.
 func (a *gitContext) canStash(untracked bool) bool {
@@ -112,31 +104,6 @@ func (a *gitContext) dropStash(s git.Stash) {
 		ok: locales.StashDrop(), danger: true, run: func() {
 			a.gitDo(locales.BusyDroppingStash(), func(r *git.Repo) error { return r.StashDrop(s.Hash) }, nil)
 		}}
-}
-
-// stashMenu lists the newest stashes, each with what can be done with it,
-// and Stashes… for the rest.
-func (a *gitContext) stashMenu(m *ui.Menu) {
-	stashes := a.git.stashes
-	for _, s := range stashes[:min(len(stashes), stashMenuN)] {
-		m.Submenu(stashLabel(s), func(m *ui.Menu) {
-			busy := a.git.busy != ""
-			if m.Item(locales.StashApply()).Disabled(busy).Chosen() {
-				a.app.post(func() { a.applyStash(s.Hash) })
-			}
-			if m.Item(locales.StashPop()).Disabled(busy).Chosen() {
-				a.app.post(func() { a.popStash(s.Hash) })
-			}
-			m.Separator()
-			if m.Item(locales.StashDropEllipsis()).Disabled(busy).Chosen() {
-				a.app.post(func() { a.dropStash(s) })
-			}
-		})
-	}
-	m.Separator()
-	if m.Item(locales.CmdGitStashes()).Chosen() {
-		a.app.post(a.openStashPicker)
-	}
 }
 
 // openStashPicker shows the box of the stashes.

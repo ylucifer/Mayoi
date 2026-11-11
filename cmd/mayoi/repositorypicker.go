@@ -160,12 +160,11 @@ func (a *app) repositoryPickerView(c *ui.Context) {
 	})
 }
 
-// changesContext keeps file selection separate from the history/panel state.
-// The canonical scmState is always the one used by panel commands and reads.
+// changesContext keeps the changes of the review in a state of their own,
+// apart from the history's: each tab keeps its list, its choice and its
+// folders closed. The canonical scmState is the history's, which panel
+// commands and reads use.
 func (a *gitContext) changesContext() *gitContext {
-	if len(a.app.repositories.contexts) < 2 {
-		return a
-	}
 	if a.changesUI == nil {
 		a.changesUI = &scmState{section: scmChanges}
 	}
@@ -174,6 +173,12 @@ func (a *gitContext) changesContext() *gitContext {
 	return &view
 }
 
-func (a *gitContext) hasCommitControls() bool {
-	return a.changeCount() > 0 || a.git.amend || a.git.writing != nil || a.git.status != nil && a.git.status.Op != ""
+// changesExpanded reports whether a repository's changes show in the
+// multi-repository list: those with changes do, unless the row was
+// folded by hand.
+func (a *gitContext) changesExpanded() bool {
+	if a.expanded != nil {
+		return *a.expanded
+	}
+	return a.changeCount() > 0
 }

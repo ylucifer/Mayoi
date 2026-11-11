@@ -468,33 +468,18 @@ func TestTerminalBackendHcPreferences(t *testing.T) {
 	}
 }
 
-func TestScmRepositoryPreferencesRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "settings.json")
-	s := Load(path)
-	if s.ScmRepositoryOpen {
-		t.Fatal("repository panel must default collapsed")
-	}
-	s.ScmRepositoryOpen, s.ScmRemotes = true, true
-	s.Changed()
-	s.Flush()
-	got := Load(path)
-	if !got.ScmRepositoryOpen || !got.ScmRemotes {
-		t.Fatal("repository panel preferences were not saved")
-	}
-}
-
 func TestSyncedPrefs(t *testing.T) {
 	p := Default().Prefs
 	if !p.IsDefault() {
 		t.Error("the defaults are not default")
 	}
-	p.FontSize, p.Theme, p.ScmRemotes, p.ScmRepositoryOpen = 15, "claude", true, true
+	p.FontSize, p.Theme = 15, "claude"
 	p.TerminalBackendHcPath, p.TerminalBackendHcEnv = "/opt/hc/bin/hc", []string{"MY_TOKEN=secret"}
 	if p.IsDefault() {
 		t.Error("changed preferences are default")
 	}
 	m := p.Synced()
-	for _, k := range []string{"scmRemotes", "terminalBackendHcPath", "terminalBackendHcEnv"} {
+	for _, k := range []string{"terminalBackendHcPath", "terminalBackendHcEnv"} {
 		if _, ok := m[k]; ok {
 			t.Errorf("%s syncs", k)
 		}
@@ -512,7 +497,7 @@ func TestSyncedPrefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.FontSize != 28 || q.Theme != "" || !q.ScmRemotes || !q.ScmRepositoryOpen || !q.AutoSave {
+	if q.FontSize != 28 || q.Theme != "" || !q.AutoSave {
 		t.Errorf("prefs = %+v", q)
 	}
 	if q.TerminalBackendHcPath != "/opt/hc/bin/hc" || !slices.Equal(q.TerminalBackendHcEnv, []string{"MY_TOKEN=secret"}) {

@@ -524,9 +524,8 @@ func fitsSidebar(t *testing.T, tt *ui.Tester, w float32, controls []control) {
 }
 
 // A linked worktree with a long folder name and branch, in a source control
-// row narrowed to the sidebar's least width. With an upstream, its remote
-// buttons leave the row below scmRemoteRowW, and the menu keeps them; a
-// branch without one keeps its publish button at every width.
+// row narrowed to the sidebar's least width. The review's row shows the
+// worktree, the branch and its counts at every width, and no remote buttons.
 func TestSourceControlRowFitsNarrowSidebar(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -556,81 +555,30 @@ func TestSourceControlRowFitsNarrowSidebar(t *testing.T) {
 		}
 	}
 	name := locales.WorktreeStatusTip(filepath.Base(dir))
-	more := control{locales.ScmMoreActions(), iconLeast}
-	remoteButtons := []control{
-		{locales.CmdGitFetch(), iconLeast}, {locales.CmdGitPull(), iconLeast}, {locales.CmdGitPush(), iconLeast},
-	}
 	for _, w := range []float32{160, 240, 400} {
 		a.window.SidebarWidth = w
 		draw()
-		controls := []control{{name, iconLeast}, {locales.BranchLabel(branch), branchLeast}, more}
-		if w >= scmRemoteRowW {
-			controls = append(controls, remoteButtons...)
-		} else if _, ok := tt.Find(locales.CmdGitFetch()); ok {
-			t.Fatalf("sidebar %v: fetch is shown in a row too narrow for it", w)
+		if _, ok := tt.Find(locales.CmdGitFetch()); ok {
+			t.Fatalf("sidebar %v: the review's row shows a fetch button", w)
 		}
-		fitsSidebar(t, tt, w, controls)
+		fitsSidebar(t, tt, w, []control{{name, iconLeast}, {locales.BranchLabel(branch), branchLeast}})
 	}
-	// Counts take room of their own: a row with them shows its remote buttons
-	// only where they fit, and wide, always.
+	// Counts show beside the branch as text, at the row's least width too.
 	a.window.SidebarWidth = 160
 	a.git.status.Ahead, a.git.status.Behind = 10, 10
 	draw()
 	for _, w := range []float32{160, 180, 200, 240, 400} {
 		a.window.SidebarWidth = w
 		draw()
-		controls := []control{{name, iconLeast}, {locales.BranchLabel(branch), branchLeast}, more}
-		if _, ok := tt.Find(locales.CmdGitFetch()); ok || w >= 400 {
-			controls = append(controls, control{locales.CmdGitFetch(), iconLeast},
-				control{locales.ScmPullCount(10), iconLeast}, control{locales.ScmPushCount(10), iconLeast})
+		if _, ok := tt.Find("10↓ 10↑"); !ok {
+			t.Fatalf("sidebar %v: the counts of the branch are not shown", w)
 		}
-		fitsSidebar(t, tt, w, controls)
+		fitsSidebar(t, tt, w, []control{{name, iconLeast}, {locales.BranchLabel(branch), branchLeast}, {"10↓ 10↑", 20}})
 	}
 	a.git.status.Ahead, a.git.status.Behind = 0, 0
-
-	// A pull request of the branch shows its badge in the row, which takes its
-	// room before the remote buttons: a plain one, and one with checks and a
-	// review, which is the wider. Each is checked with and without counts.
-	plain := &git.PR{Number: 93, State: "OPEN", URL: "https://example.com/pull/93"}
-	reviewed := &git.PR{Number: 93, State: "OPEN", URL: "https://example.com/pull/93", Review: "APPROVED", Checks: git.ChecksPass, Passed: 3}
-	for _, pr := range []*git.PR{plain, reviewed} {
-		a.git.pr, a.git.prRepo, a.git.prBranch = pr, a.git.repo, branch
-		for _, n := range []int{0, 10} {
-			a.git.status.Ahead, a.git.status.Behind = n, n
-			pull, push := locales.CmdGitPull(), locales.CmdGitPush()
-			if n > 0 {
-				pull, push = locales.ScmPullCount(n), locales.ScmPushCount(n)
-			}
-			draw()
-			for _, w := range []float32{160, 200, 240, 400} {
-				a.window.SidebarWidth = w
-				draw()
-				// The badge is shown whole or by its number beside the worktree and
-				// branch buttons at every width; the remote buttons show where they fit.
-				controls := []control{{name, iconLeast}, {locales.BranchLabel(branch), branchLeast}, {prTip(pr), iconLeast}, more}
-				if _, ok := tt.Find(locales.CmdGitFetch()); ok || w >= 400 {
-					controls = append(controls, control{locales.CmdGitFetch(), iconLeast}, control{pull, iconLeast}, control{push, iconLeast})
-				}
-				fitsSidebar(t, tt, w, controls)
-			}
-		}
-	}
-	a.git.status.Ahead, a.git.status.Behind = 0, 0
-	a.git.pr, a.git.prRepo, a.git.prBranch = nil, nil, ""
-
-	// A branch without an upstream: fetch and publish stay at every width.
-	dir2 := filepath.Join(t.TempDir(), long+"2")
-	run("worktree", "add", "-b", branch+"2", dir2)
-	a.switchFolder(dir2)
-	hs.settleGit()
-	openSCM(hs)
-	for _, w := range []float32{160, 240, 400} {
-		a.window.SidebarWidth = w
-		draw()
-		fitsSidebar(t, tt, w, []control{
-			{locales.WorktreeStatusTip(filepath.Base(dir2)), iconLeast}, {locales.BranchLabel(branch + "2"), branchLeast},
-			{locales.CmdGitFetch(), iconLeast}, {locales.ScmPublishBranch(), iconLeast}, more,
-		})
+	draw()
+	if _, ok := tt.Find("10↓ 10↑"); ok {
+		t.Fatal("the counts of an even branch are still shown")
 	}
 }
 
@@ -706,15 +654,15 @@ func TestWorktreeButtonBindsItsRepository(t *testing.T) {
 
 // The header of each repository in a multi-repository source control is
 // rendered alone, so each of its controls is the one its label finds. At each
-// sidebar width its controls are shown whole, and the submodule's wide header
-// shows its remote buttons, counts included, and its more menu lists them.
+// sidebar width its controls are shown whole, the review's header shows no
+// remote actions, and its more menu lists none either.
 func TestRepositoryHeaderFitsNarrowSidebar(t *testing.T) {
 	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	parentRoot := a.repository().git.repo.Root
 	parent := a.repositoryForRoot(parentRoot)
 	// The submodule gets a branch of its own and a remote with an upstream, so
-	// its header has the remote actions to show.
+	// a header that kept the remote actions would have them to show.
 	remote := t.TempDir()
 	gitIn(t, remote, "init", "-q", "--bare", "-b", "main")
 	gitIn(t, sub.git.repo.Root, "checkout", "-q", "-b", "sub-work")
@@ -722,14 +670,13 @@ func TestRepositoryHeaderFitsNarrowSidebar(t *testing.T) {
 	gitIn(t, sub.git.repo.Root, "push", "-q", "-u", "origin", "sub-work")
 	sub.gitChanged()
 	hs.settleGit()
-	checkHeader(t, parent, false)
-	checkHeader(t, sub, true)
+	checkHeader(t, parent)
+	checkHeader(t, sub)
 }
 
 // checkHeader renders ctx's header alone at each sidebar width, and checks its
-// controls there; at 360 and wider, with remote, it checks the actions too, and
-// the more menu lists them.
-func checkHeader(t *testing.T, ctx *gitContext, remote bool) {
+// controls there; it also checks that the more menu offers no remote action.
+func checkHeader(t *testing.T, ctx *gitContext) {
 	t.Helper()
 	width := float32(160)
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -746,146 +693,25 @@ func checkHeader(t *testing.T, ctx *gitContext, remote bool) {
 	}
 	for _, w := range []float32{160, 240, 360, 400} {
 		width = w
-		for range 3 {
-			step(tt)
-		}
-		shown := controls
-		if w >= 360 && remote {
-			shown = append(append([]control{}, controls...),
-				control{locales.CmdGitFetch(), iconLeast}, control{locales.ScmPullCount(10), iconLeast}, control{locales.ScmPushCount(10), iconLeast})
-		}
 		if ctx.git.status != nil {
 			ctx.git.status.Ahead, ctx.git.status.Behind = 10, 10
 		}
 		for range 3 {
 			step(tt)
 		}
-		fitsSidebar(t, tt, w, shown)
-	}
-	if !remote {
-		return
+		fitsSidebar(t, tt, w, controls)
 	}
 	if err := tt.Click(locales.ScmMoreActions()); err != nil {
 		t.Fatal(err)
 	}
 	step(tt)
 	for _, label := range []string{locales.CmdGitFetch(), locales.CmdGitPull(), locales.CmdGitPush()} {
-		if !slices.Contains(tt.Menu(), label) {
-			t.Fatalf("the more menu of the header lacks %q: %q", label, tt.Menu())
+		if slices.Contains(tt.Menu(), label) {
+			t.Fatalf("the more menu of the review's header lists %q: %q", label, tt.Menu())
 		}
 	}
 }
 
-// The source control branch row alone, rendered in its own tester, so that
-// the badge it shows is the one it draws and not the status bar's. A long
-// linked name does not make the badge show its number alone: the name shrinks
-// to make room for the whole badge, at a wide sidebar, and after a narrow one.
-func TestSourceControlBadgeWholeWhenRoomAllows(t *testing.T) {
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	hs, run, _ := worktreeFixture(t)
-	a := hs.a
-	remote := t.TempDir()
-	gitIn(t, remote, "init", "-q", "--bare", "-b", "main")
-	run("remote", "add", "origin", remote)
-	run("push", "-q", "-u", "origin", "main")
-	branch := strings.Repeat("b", 48)
-	dir := filepath.Join(t.TempDir(), strings.Repeat("F", 48))
-	run("worktree", "add", "-b", branch, dir)
-	gitIn(t, dir, "push", "-q", "-u", "origin", branch)
-	a.switchFolder(dir)
-	hs.settleGit()
-	ctx := a.repository()
-	width := float32(400)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { ctx.scmBranchRow(c) })
-	}, 600, 60)
-	for range 3 {
-		step(tt)
-	}
-	reviewed := &git.PR{Number: 93, State: "OPEN", URL: "https://example.com/pull/93", Review: "APPROVED", Checks: git.ChecksPass, Passed: 3}
-	ctx.git.pr, ctx.git.prRepo, ctx.git.prBranch = reviewed, ctx.git.repo, branch
-	// The badge's label is its tooltip too, so the width tells the two apart:
-	// the number alone is about 34 DIP, the whole badge about 124.
-	whole := func(where string, w float32) {
-		t.Helper()
-		for range 3 {
-			step(tt)
-		}
-		r, ok := tt.Find(prTip(reviewed))
-		if !ok || r.X < 0 || r.X+r.W > w {
-			t.Fatalf("%s: badge at %v (shown %v) leaves the row of %v", where, r, ok, w)
-		}
-		if r.W < 60 {
-			t.Fatalf("%s: the badge shows its number alone at %v: %v", where, w, r)
-		}
-	}
-	whole("wide, long name", 400)
-	width = 160
-	for range 3 {
-		step(tt)
-	}
-	width = 400
-	whole("wide again after a narrow row", 400)
-	width = 200
-	for range 3 {
-		step(tt)
-	}
-	r, ok := tt.Find(prTip(reviewed))
-	if !ok || r.X < 0 || r.X+r.W > 200 {
-		t.Fatalf("at 200 the badge is at %v (shown %v), off the row", r, ok)
-	}
-	ctx.git.pr, ctx.git.prRepo, ctx.git.prBranch = nil, nil, ""
-}
+// A pull request of the branch shows its badge on the commits whose head
+// it is, not in the branch's row, which the review only reads.
 
-// A pull request that arrives after the row is built shows its badge, and the
-// row lays out around it. The test makes two explicit redraw requests with
-// Frame, not settle, which runs the view's frames up to twenty; it does not
-// count frames, since the headless tester has no single-frame step.
-func TestPullRequestBadgeAppearsInAFrame(t *testing.T) {
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	hs, run, _ := worktreeFixture(t)
-	a := hs.a
-	remote := t.TempDir()
-	gitIn(t, remote, "init", "-q", "--bare", "-b", "main")
-	run("remote", "add", "origin", remote)
-	run("push", "-q", "-u", "origin", "main")
-	branch := strings.Repeat("b", 48)
-	dir := filepath.Join(t.TempDir(), strings.Repeat("F", 48))
-	run("worktree", "add", "-b", branch, dir)
-	gitIn(t, dir, "push", "-q", "-u", "origin", branch)
-	a.switchFolder(dir)
-	hs.settleGit()
-	openSCM(hs)
-	hs.settleGit()
-	// Draw the sidebar alone so polling cannot replace the test's status,
-	// and labels cannot resolve to the status bar's matching buttons.
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(a.window.SidebarWidth).Height(760).Children(func() { a.sidebar(c) })
-	}, 600, 760)
-	draw := func() {
-		for range 3 {
-			step(tt)
-		}
-	}
-	name := filepath.Base(dir)
-	reviewed := &git.PR{Number: 93, State: "OPEN", URL: "https://example.com/pull/93", Review: "APPROVED", Checks: git.ChecksPass, Passed: 3}
-	for _, w := range []float32{200, 400} {
-		a.window.SidebarWidth = w
-		draw()
-		a.git.pr, a.git.prRepo, a.git.prBranch = reviewed, a.git.repo, branch
-		// Two redraw requests: the first draws the badge, the second lays out the
-		// row by the badge's width as it was drawn.
-		tt.Frame()
-		tt.Frame()
-		controls := []control{{locales.WorktreeStatusTip(name), iconLeast}, {locales.BranchLabel(branch), branchLeast}, {prTip(reviewed), iconLeast}, {locales.ScmMoreActions(), iconLeast}}
-		if _, ok := tt.Find(locales.CmdGitFetch()); ok || w >= 400 {
-			controls = append(controls, control{locales.CmdGitFetch(), iconLeast}, control{locales.CmdGitPull(), iconLeast}, control{locales.CmdGitPush(), iconLeast})
-		}
-		fitsSidebar(t, tt, w, controls)
-		a.git.pr, a.git.prRepo, a.git.prBranch = nil, nil, ""
-		tt.Frame()
-		tt.Frame()
-	}
-}

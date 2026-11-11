@@ -174,10 +174,6 @@ type Prefs struct {
 	// ScmAllBranches has the commits of source control show every branch
 	// and tag, not only the history of the branch checked out.
 	ScmAllBranches bool `json:"scmAllBranches,omitempty"`
-	// ScmRepositoryOpen remembers whether the repository panel is expanded.
-	ScmRepositoryOpen bool `json:"scmRepositoryOpen,omitempty"`
-	// ScmRemotes selects Remotes instead of Branches in the repository panel.
-	ScmRemotes bool `json:"scmRemotes,omitempty"`
 	// Blame shows who last changed the caret's line, and when, after it.
 	Blame bool `json:"blame"`
 	// Vim edits with vim's keys: the editors start in normal mode.
@@ -372,9 +368,16 @@ type Layout struct {
 	// at first, and CommitFilesWidth is how wide it is.
 	CommitFilesOpen  bool    `json:"commitFilesOpen,omitempty"`
 	CommitFilesWidth float32 `json:"commitFilesWidth,omitempty"`
+	// ScmTab is the tab of the source control sidebar that shows: ""
+	// the changes, "history" the commits of the branch.
+	ScmTab string `json:"scmTab,omitempty"`
 	// ScmChangesRatio is the share of the multi-repository view for changes.
 	// Zero fits the changes to their content, up to half the view.
 	ScmChangesRatio float32 `json:"scmChangesRatio,omitempty"`
+	// ScmHistoryRatio is the share of the history tab's height for its
+	// commits. Zero fits the files of the commit chosen to their
+	// content, up to half the tab.
+	ScmHistoryRatio float32 `json:"scmHistoryRatio,omitempty"`
 }
 
 // DefaultLayout is the layout of a first launch.
@@ -985,7 +988,7 @@ func (s *Settings) OnPrefsWritten(fn func()) {
 // projects on the rail, by folders of this machine, and the hc to run
 // with its environment, which may hold secrets and runs as a terminal
 // opens.
-var unsynced = []string{"scmRepositoryOpen", "scmRemotes", "syncIgnored", "projectTabStyle", "terminalBackendHcPath", "terminalBackendHcEnv", "writable"}
+var unsynced = []string{"syncIgnored", "projectTabStyle", "terminalBackendHcPath", "terminalBackendHcEnv", "writable"}
 
 // PrefKeys are the keys of the preferences in the settings' file.
 var PrefKeys = func() []string {

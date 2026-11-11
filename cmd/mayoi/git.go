@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -43,6 +42,10 @@ type gitState struct {
 	// view, worked out for the status groupsOf.
 	groups   [groupCount][]git.Entry
 	groupsOf *git.Status
+	// view is the status in the two groups of the review, worked out for
+	// the status viewOf names: those changed, and those not tracked.
+	view   [2][]git.Entry
+	viewOf *git.Status
 	// mergeDone are the files of the command in progress that the merge
 	// view staged as resolved, by path, and mergeDoneOp the command they
 	// belong to: a list of the files in conflict has them resolved, until
@@ -452,7 +455,6 @@ func (a *gitContext) gitChanged() {
 	if !a.live() {
 		return
 	}
-	a.invalidateScmPanels()
 	for _, d := range a.app.docs {
 		if a.owns(d.path) {
 			d.git.HeadMoved()
@@ -678,10 +680,6 @@ func opTitle(op git.Op) string { return locales.OpTitle(opArg(op)) }
 // opNoun names op inside a sentence, "cherry-pick", in the language shown.
 func opNoun(op git.Op) string { return locales.OpNoun(opArg(op)) }
 
-// revOf names a commit for a command: by its one local branch, so that
-// a merge's message names the branch, or else by its hash.
-func revOf(cm git.Commit) string { return cmp.Or(localBranch(cm), cm.Hash) }
-
 // inHead reports whether HEAD has commit hash, by the commits of the
 // history read: one read before them counts as not.
 func (a *gitContext) inHead(hash string) bool {
@@ -708,84 +706,6 @@ func (a *gitContext) inHead(hash string) bool {
 		}
 	}
 	return g.reach[hash]
-}
-
-// runOp runs a command that moves HEAD by commits, once the documents
-// are saved, then says done. When it stops for conflicts it says how to
-// go on, and the message it proposes goes in the box.
-func (a *gitContext) runOp(op git.Op, busy, done string, fn func(r *git.Repo) error) {
-	if !a.docsSaved(locales.BeforeOp(opNoun(op))) {
-		return
-	}
-	stopped, msg := false, ""
-	a.gitDo(busy, func(r *git.Repo) error {
-		err := fn(r)
-		if err != nil && r.InProgress() == op {
-			stopped, msg = true, r.MergeMessage()
-			return nil
-		}
-		return err
-	}, func() {
-		g := a.git
-		g.refsGen++
-		if !stopped {
-			a.app.tell(note{message: done})
-			return
-		}
-		if op != git.OpRebase && strings.TrimSpace(g.message) == "" {
-			g.message, g.amend = msg, false
-		}
-		a.app.showSourceControl()
-		a.app.openConflicts()
-		a.app.tell(note{message: locales.OpStopped(opTitle(op)),
-			label: locales.ButtonAbort(), action: func() { a.abortOpOf(op) }})
-	})
-}
-
-// mergeCommit merges a commit of the history into the branch checked
-// out, once asked.
-func (a *gitContext) mergeCommit(cm git.Commit) {
-	rev, into := revOf(cm), a.branch()
-	a.app.confirm = &confirm{title: locales.MergeQuestion(cmp.Or(localBranch(cm), cm.Short()), into), ok: locales.MergeButton(),
-		message: ellipsize(cm.Subject, 80),
-		run: func() {
-			a.runOp(git.OpMerge, locales.BusyMerging(), locales.MergedInto(cmp.Or(localBranch(cm), cm.Short()), into),
-				func(r *git.Repo) error { return r.Merge(rev) })
-		}}
-}
-
-// rebaseOnto moves the commits of the branch checked out that a commit
-// of the history lacks on top of it, once asked.
-func (a *gitContext) rebaseOnto(cm git.Commit) {
-	rev, branch, onto := revOf(cm), a.branch(), cmp.Or(localBranch(cm), cm.Short())
-	a.app.confirm = &confirm{title: locales.RebaseQuestion(branch, onto), ok: locales.RebaseButton(),
-		message: locales.RebaseDetail(branch, onto),
-		run: func() {
-			a.runOp(git.OpRebase, locales.BusyRebasing(), locales.RebasedOnto(branch, onto),
-				func(r *git.Repo) error { return r.Rebase(rev) })
-		}}
-}
-
-// cherryPick makes a commit of a commit's changes on the branch checked
-// out.
-func (a *gitContext) cherryPick(cm git.Commit) {
-	hash, merge := cm.Hash, len(cm.Parents) > 1
-	a.runOp(git.OpCherryPick, locales.BusyCherryPicking(), locales.CherryPicked(ellipsize(cm.Subject, 48)),
-		func(r *git.Repo) error { return r.CherryPick(hash, merge) })
-}
-
-// revertCommit makes a commit that takes back a commit's changes, once
-// asked.
-func (a *gitContext) revertCommit(cm git.Commit) {
-	hash, merge := cm.Hash, len(cm.Parents) > 1
-	msg := locales.RevertDetail(ellipsize(cm.Subject, 60))
-	if merge {
-		msg += " " + locales.RevertMergeDetail()
-	}
-	a.app.confirm = &confirm{title: locales.RevertQuestion(cm.Short()), ok: locales.RevertButton(), message: msg, run: func() {
-		a.runOp(git.OpRevert, locales.BusyReverting(), locales.Reverted(ellipsize(cm.Subject, 48)),
-			func(r *git.Repo) error { return r.Revert(hash, merge) })
-	}}
 }
 
 // resetModes are the ways a reset may go, in the order resetChoices offers
@@ -924,7 +844,6 @@ func (a *gitContext) askNewBranch() {
 	if !a.live() || a.git.busy != "" {
 		return
 	}
-	defer a.bindPanelDialogs(a.git.repo)
 	a.app.prompt = &prompt{title: locales.CreateBranchEllipsis(), hint: locales.BranchFrom(a.branch()), done: func(name string) string {
 		if a.git.busy != "" {
 			return a.git.busy

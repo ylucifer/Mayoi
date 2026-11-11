@@ -179,22 +179,23 @@ func TestScmGroupOpensQuietly(t *testing.T) {
 	os.WriteFile(hs.path("new.txt"), []byte("new\n"), 0o644)
 	hs.a.run("view.scm")
 	hs.settleGit()
-	g := hs.a.repository()
+	g := hs.a.repository().changesContext()
+	rows := g.scmRows()
+	group := 0
+	for _, r := range rows {
+		if r.header {
+			group = int(r.group)
+			break
+		}
+	}
 	key := ""
-	for _, r := range g.scmRows() {
-		if r.file() {
+	for _, r := range rows {
+		if r.file() && int(r.group) == group {
 			key = r.key
 		}
 	}
 	if key == "" {
 		t.Fatal("no file's row in source control")
-	}
-	group := 0
-	for _, r := range g.scmRows() {
-		if r.header {
-			group = int(r.group)
-			break
-		}
 	}
 	g.scm.collapsed[group] = true
 	step(hs.tt)

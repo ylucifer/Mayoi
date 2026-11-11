@@ -42,7 +42,6 @@ func (a *app) openPRPicker()                           { a.repository().openPRPi
 func (a *app) openChecks()                             { a.repository().openChecks() }
 func (a *app) groupEntries() [groupCount][]git.Entry   { return a.repository().groupEntries() }
 func (a *app) scmRows() []scmRow                       { return a.repository().scmRows() }
-func (a *app) toggleDir(r scmRow)                      { a.repository().toggleDir(r) }
 func (a *app) historyGraph() []graphRow                { return a.repository().historyGraph() }
 func (a *app) toggleAllBranches()                      { a.repository().toggleAllBranches() }
 func (a *app) scmTitleActions(c *ui.Context)           { a.repository().scmTitleActions(c) }
@@ -53,26 +52,15 @@ func (a *app) chooseScmFile(f *diffFile) {
 	}
 	ctx.changesContext().chooseScmFile(f)
 }
-func (a *app) scmActionEntries(r scmRow) []git.Entry  { return a.repository().scmActionEntries(r) }
-func (a *app) toggleStaged(r scmRow)                  { a.repository().toggleStaged(r) }
 func (a *app) stage(paths ...string)                  { a.repository().stage(paths...) }
+func (a *app) unstage(paths ...string)                { a.repository().unstage(paths...) }
 func (a *app) stageAll()                              { a.repository().stageAll() }
 func (a *app) discard(es ...git.Entry)                { a.repository().discard(es...) }
 func (a *app) startAmend()                            { a.repository().startAmend() }
 func (a *app) undoCommit()                            { a.repository().undoCommit() }
 func (a *app) undoCommitOf(hash string)               { a.repository().undoCommitOf(hash) }
 func (a *app) commit(push bool)                       { a.repository().commit(push) }
-func (a *app) invalidateScmPanels()                   { a.repository().invalidateScmPanels() }
-func (a *app) refreshScmPanels()                      { a.repository().refreshScmPanels() }
-func (a *app) activateScmPanelRow(r scmRow)           { a.repository().activateScmPanelRow(r) }
-func (a *app) switchScmPanelTab(tab scmPanelTab)      { a.repository().switchScmPanelTab(tab) }
-func (a *app) askRenamePanelBranch(b git.Branch)      { a.repository().askRenamePanelBranch(b) }
-func (a *app) editPanelRemote(name string, push bool) { a.repository().editPanelRemote(name, push) }
-func (a *app) askPanelRemote(remote *git.Remote, push bool) {
-	a.repository().askPanelRemote(remote, push)
-}
-func (a *app) askPanelNewBranch()                   { a.repository().askPanelNewBranch() }
-func (a *app) writeMessage()                        { a.repository().writeMessage() }
+func (a *app) writeMessage()                          { a.repository().writeMessage() }
 func (a *app) openBranchPicker()                    { a.repository().openBranchPicker() }
 func (a *app) openWorktreePicker()                  { a.repository().openWorktreePicker() }
 func (a *app) branchChoices() []branchChoice        { return a.repository().branchChoices() }

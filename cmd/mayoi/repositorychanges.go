@@ -13,7 +13,6 @@ type repositoryRowKind int
 
 const (
 	repositoryHeader repositoryRowKind = iota
-	repositoryCommit
 	repositoryClean
 	repositoryEntry
 )
@@ -32,13 +31,6 @@ type repositoryChangeRow struct {
 	key  string
 }
 
-func (a *gitContext) changesExpanded() bool {
-	if a.expanded != nil {
-		return *a.expanded
-	}
-	return a.hasCommitControls()
-}
-
 func (a *app) repositoryChangeRows(contexts []*gitContext) []repositoryChangeRow {
 	var rows []repositoryChangeRow
 	for _, repo := range contexts {
@@ -48,7 +40,6 @@ func (a *app) repositoryChangeRows(contexts []*gitContext) []repositoryChangeRow
 			continue
 		}
 		view := repo.changesContext()
-		rows = append(rows, repositoryChangeRow{repo: view, kind: repositoryCommit, key: root + ":input"})
 		changes := view.scmRows()
 		if len(changes) == 0 && repo.git.status != nil {
 			rows = append(rows, repositoryChangeRow{repo: view, kind: repositoryClean, key: root + ":clean"})
@@ -67,12 +58,12 @@ func (a *app) scmView(c *ui.Context) {
 		contexts = contexts[1:]
 	}
 	if len(contexts) == 1 {
-		contexts[0].scm.section = scmFull
-		contexts[0].scmView(c)
+		a.scmTabsView(c, contexts[0])
 		return
 	}
 	ctx := a.repository()
 	ctx.scm.section = scmHistory
+	ctx.scm.pickCommit = false
 	body := ui.Column(c.Key("repositories")).Grow(1).MinHeight(0)
 	body.Children(func() {
 		height := body.Bounds().H
@@ -92,12 +83,14 @@ func (a *app) scmView(c *ui.Context) {
 			changes.MaxHeight(height / 2)
 		}
 		changes.Children(func() {
-			ui.Text(c, strings.ToUpper(locales.GroupChanges())).FontSize(11).FontWeight(600).
+			ui.Text(c, strings.ToUpper(locales.GroupChanged())).FontSize(11).FontWeight(600).
 				LetterSpacing(0.4).TextColor(a.pal.muted).Height(24).Padding(4, 10).Shrink(0)
 			a.repositoryChanges(c, contexts)
 		})
 		ui.Column(c.Key("history:"+ctx.git.repo.Root)).Height(0).Grow(1).MinHeight(0).
 			BorderWidth(1, 0, 0, 0).BorderColor(a.pal.border).Children(func() {
+			ui.Text(c, strings.ToUpper(locales.GroupCommits())).FontSize(11).FontWeight(600).
+				LetterSpacing(0.4).TextColor(a.pal.muted).Height(24).Padding(4, 10).Shrink(0)
 			ctx.scmList(c)
 			// This sits on the history's top edge and does not move with either list.
 			a.splitter(c, edgeTop, func(delta float32) {
@@ -160,9 +153,6 @@ func (a *app) repositoryChanges(c *ui.Context, contexts []*gitContext) {
 		case repositoryHeader:
 			head := ui.Box(c).FillWidth().Height(repositoryHeaderHeight).Children(func() { r.repo.repositoryHeader(c) })
 			headers[i] = head.Bounds()
-		case repositoryCommit:
-			r.repo.scmActivity(c)
-			r.repo.scmCommitControls(c)
 		case repositoryClean:
 			ui.Text(c, locales.DiffNoChanges()).FontSize(12).TextColor(a.pal.muted).Padding(4, 14, 12, 14)
 		case repositoryEntry:
@@ -198,8 +188,8 @@ func (a *app) repositoryChanges(c *ui.Context, contexts []*gitContext) {
 	}
 	r := rows[state.row]
 	if r.kind != repositoryEntry {
-		// Headers and commit controls have no file cursor. Keep list keys
-		// available in their repository, starting a Shift range at its files.
+		// Headers have no file cursor. Keep list keys available in their
+		// repository, starting a Shift range at its files.
 		r.repo = r.repo.changesContext()
 		r.at = -1
 	}
@@ -337,10 +327,6 @@ func (a *gitContext) repositoryHeader(c *ui.Context) {
 		}
 		a.scmWorktreeButton(c, true)
 		a.scmBranchButton(c, true)
-		// The menu keeps every remote action available in a narrow sidebar.
-		if width >= 360 {
-			a.scmActions(c)
-		}
 		ui.ButtonBase(c.Key("more")).Size(20, 24).Label(locales.ScmMoreActions()).
 			Children(func() { ui.Icon(c, iconMore).FontSize(13).TextColor(p.muted) }).Menu(a.scmMenu)
 	})

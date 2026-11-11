@@ -28,11 +28,18 @@ func scmSelectionFixture(t *testing.T, tree bool) *harness {
 	return hs
 }
 
+// changesState is the state of the changes tab, whose rows the files and
+// their selection live in.
+func changesState(a *app) *gitContext {
+	return a.repository().changesContext()
+}
+
 func expectScmSelection(t *testing.T, hs *harness, names ...string) {
 	t.Helper()
+	ctx := changesState(hs.a)
 	var got, want []string
-	for _, r := range hs.a.scmRows() {
-		if r.file() && hs.a.scm.selection.Has(r.key) {
+	for _, r := range ctx.scmRows() {
+		if r.file() && ctx.scm.selection.Has(r.key) {
 			got = append(got, r.e.Path)
 		}
 	}
@@ -46,7 +53,12 @@ func expectScmSelection(t *testing.T, hs *harness, names ...string) {
 	}
 }
 
-func TestScmRangeSelectionAndSpace(t *testing.T) {
+// The changes are one group of files: every file that differs from HEAD,
+// whatever the index holds of it, above those Git does not track. A range
+// chosen by click and keyboard stays within the files, and a plain click
+// opens the file's diff, whose keyboard the list takes back with a click
+// that keeps the choice.
+func TestScmRangeSelection(t *testing.T) {
 	for _, tree := range []bool{false, true} {
 		name := "list"
 		if tree {
@@ -67,95 +79,35 @@ func TestScmRangeSelectionAndSpace(t *testing.T) {
 			hs.key(ui.Shift, ui.KeyUp)
 			expectScmSelection(t, hs, "b.txt", "c.txt", "d.txt")
 			hs.shot("scm-range-" + name)
-			hs.key(0, ui.KeySpace)
-			hs.settleGit()
-			if g := hs.a.groupEntries(); len(g[groupStaged]) != 3 || len(g[groupUntracked]) != 1 || g[groupUntracked][0].Path != hs.path("a.txt") {
-				t.Fatalf("stage range: %v", g)
-			}
-			// Refreshed rows cannot retain keys for files that moved groups.
-			if hs.a.scm.selection.Len() != 0 {
-				t.Fatalf("stale selection: %v", slices.Collect(hs.a.scm.selection.All()))
-			}
-			hs.tt.Click("b.txt")
-			hs.tt.ClickWith(ui.Shift, "d.txt")
+			// A plain click chooses its row alone and anchors the range
+			// there; the arrows move the choice through the files.
+			hs.tt.Click("a.txt")
 			hs.settle()
-			expectScmSelection(t, hs, "b.txt", "c.txt", "d.txt")
-			hs.key(0, ui.KeySpace)
-			hs.settleGit()
-			if g := hs.a.groupEntries(); len(g[groupStaged]) != 0 || len(g[groupUntracked]) != 4 {
-				t.Fatalf("unstage range: %v", g)
-			}
+			expectScmSelection(t, hs, "a.txt")
+			hs.tt.ClickWith(ui.Shift, "a.txt")
+			hs.settle()
+			hs.key(0, ui.KeyDown)
+			expectScmSelection(t, hs, "b.txt")
+			hs.key(ui.Shift, ui.KeyDown)
+			expectScmSelection(t, hs, "b.txt", "c.txt")
+			hs.key(ui.Shift, ui.KeyHome)
+			expectScmSelection(t, hs, "a.txt", "b.txt")
+			hs.command("selectAll")
+			expectScmSelection(t, hs, "a.txt", "b.txt", "c.txt", "d.txt")
 		})
 	}
 }
 
-func TestScmSelectionButtonsAndMenu(t *testing.T) {
-	hs := scmSelectionFixture(t, false)
-	hs.tt.Click("d.txt")
-	hs.tt.ClickWith(ui.Shift, "b.txt")
-	hs.settle()
-	// Hovering an unselected row exposes its action without changing the range.
-	b, ok := hs.tt.Find("a.txt")
-	if !ok {
-		t.Fatal("missing a.txt")
-	}
-	hs.tt.Move(b.X+b.W/2, b.Y+b.H/2)
-	hs.settle()
-	if err := hs.tt.Click("Stage Changes"); err != nil {
-		t.Fatal(err)
-	}
-	hs.settleGit()
-	if g := hs.a.groupEntries(); len(g[groupStaged]) != 1 || g[groupStaged][0].Path != hs.path("a.txt") {
-		t.Fatalf("unselected row staged other files: %v", g)
-	}
-	expectScmSelection(t, hs, "b.txt", "c.txt", "d.txt")
-	// A selected row's menu stages the whole selected range.
-	hs.tt.RightClick("c.txt")
-	hs.settle()
-	if err := hs.tt.Click("Stage Changes"); err != nil {
-		t.Fatal(err)
-	}
-	hs.settleGit()
-	if g := hs.a.groupEntries(); len(g[groupStaged]) != 4 {
-		t.Fatalf("context menu did not stage the selection: %v", g)
-	}
-	hs.tt.Click("d.txt")
-	hs.tt.ClickWith(ui.Shift, "b.txt")
-	hs.settle()
-	b, _ = hs.tt.Find("c.txt")
-	hs.tt.Move(b.X+b.W/2, b.Y+b.H/2)
-	hs.settle()
-	if err := hs.tt.Click("Unstage Changes"); err != nil {
-		t.Fatal(err)
-	}
-	hs.settleGit()
-	if g := hs.a.groupEntries(); len(g[groupStaged]) != 1 || g[groupStaged][0].Path != hs.path("a.txt") {
-		t.Fatalf("button did not unstage the selection: %v", g)
-	}
-}
-
-func TestScmToggleSelectionAndKeyboardNavigation(t *testing.T) {
+func TestScmToggleSelection(t *testing.T) {
 	hs := scmSelectionFixture(t, false)
 	hs.tt.Click("b.txt")
+	hs.settle()
 	hs.tt.ClickWith(ui.Cmd, "d.txt")
 	hs.settle()
 	expectScmSelection(t, hs, "b.txt", "d.txt")
 	hs.tt.ClickWith(ui.Cmd, "d.txt")
 	hs.settle()
 	expectScmSelection(t, hs, "b.txt")
-	// A plain click gives the diff the keyboard; a Shift-click keeps it in
-	// the list.
-	hs.tt.Click("b.txt")
-	hs.tt.ClickWith(ui.Shift, "b.txt")
-	expectScmSelection(t, hs, "b.txt")
-	hs.key(0, ui.KeyDown)
-	expectScmSelection(t, hs, "c.txt")
-	hs.key(ui.Shift, ui.KeyDown)
-	expectScmSelection(t, hs, "c.txt", "d.txt")
-	hs.key(ui.Shift, ui.KeyHome)
-	expectScmSelection(t, hs, "a.txt", "b.txt", "c.txt")
-	hs.command("selectAll")
-	expectScmSelection(t, hs, "a.txt", "b.txt", "c.txt", "d.txt")
 }
 
 func TestScmSelectionGroupsAndCollapsedFolders(t *testing.T) {
@@ -167,78 +119,30 @@ func TestScmSelectionGroupsAndCollapsedFolders(t *testing.T) {
 		{Path: filepath.Join(root, "dir", "both.txt"), X: 'M', Y: 'M'},
 		{Path: filepath.Join(root, "dir", "new.txt"), X: '?', Y: '?'},
 	}}
-	var staged, changed scmRow
-	for _, r := range a.scmRows() {
+	// The review lists each file once: a file staged and not as one, in
+	// the group of the changed, below those Git does not track.
+	ctx := a.rootRepository().changesContext()
+	var rows []scmRow
+	for _, r := range ctx.scmRows() {
 		if r.file() {
-			a.scm.selection.Add(r.key)
-			if r.group == groupStaged {
-				staged = r
-			} else if r.group == groupChanges {
-				changed = r
-			}
+			ctx.scm.selection.Add(r.key)
+			rows = append(rows, r)
 		}
 	}
-	if es := a.scmActionEntries(staged); len(es) != 1 {
-		t.Fatalf("unstage includes working tree entries: %v", es)
+	if len(rows) != 2 {
+		t.Fatalf("%d files listed, want each once: %+v", len(rows), rows)
 	}
-	if es := a.scmActionEntries(changed); len(es) != 2 {
-		t.Fatalf("stage should include changes and untracked files: %v", es)
+	if rows[0].group != groupChanged || rows[1].group != groupNew {
+		t.Fatalf("groups %v and %v, want changed then new", rows[0].group, rows[1].group)
 	}
-	for _, r := range a.scmRows() {
+	for _, r := range ctx.scmRows() {
 		if r.dir != "" {
-			a.toggleDir(r)
+			ctx.toggleDir(r)
 		}
 	}
-	a.scmRows()
-	if a.scm.selection.Len() != 0 {
+	ctx.scmRows()
+	if ctx.scm.selection.Len() != 0 {
 		t.Fatal("collapsed files remain selected")
-	}
-}
-
-func TestScmSelectionUnstagesRenames(t *testing.T) {
-	hs := newHarness(t, true)
-	git := hs.gitRepo()
-	git("mv", "main.go", "renamed.go")
-	if err := os.WriteFile(hs.path("README.md"), []byte("changed\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	git("add", "README.md")
-	hs.a.run("view.scm")
-	hs.settleGit()
-	hs.tt.Click("README.md")
-	hs.tt.ClickWith(ui.Shift, "renamed.go")
-	hs.settle()
-	hs.key(0, ui.KeySpace)
-	hs.settleGit()
-	if es := hs.a.groupEntries()[groupStaged]; len(es) != 0 {
-		t.Fatalf("renamed file's original path remains staged: %v", es)
-	}
-}
-
-func TestScmSelectionDiscard(t *testing.T) {
-	hs := scmSelectionFixture(t, false)
-	hs.tt.Click("d.txt")
-	hs.tt.ClickWith(ui.Shift, "b.txt")
-	hs.settle()
-	hs.tt.RightClick("c.txt")
-	hs.settle()
-	if err := hs.tt.Click("Discard Changes…"); err != nil {
-		t.Fatal(err)
-	}
-	hs.settle()
-	if hs.a.confirm == nil || hs.a.confirm.title != "Discard the changes of 3 files?" {
-		t.Fatalf("discard did not ask about the selection: %+v", hs.a.confirm)
-	}
-	hs.a.confirm = nil
-	// An unselected row's menu discards that file alone.
-	hs.tt.RightClick("a.txt")
-	hs.settle()
-	if err := hs.tt.Click("Discard Changes…"); err != nil {
-		t.Fatal(err)
-	}
-	hs.settle()
-	if hs.a.confirm == nil || hs.a.confirm.title != "Move a.txt to "+trashName()+"?" {
-		t.Fatalf("discard of an unselected row: %+v", hs.a.confirm)
 	}
 }
 
@@ -279,9 +183,24 @@ func TestScmCommitSelectionAndCopy(t *testing.T) {
 		}
 		return strings.Join(subjects, ",")
 	}
-	// The rows are found before a preview shows their subjects elsewhere.
+	// A file of the changes and a commit of the history are chosen apart,
+	// in their own lists.
+	loose, ok := tt.Find("loose.txt")
+	if !ok {
+		t.Fatalf("missing loose.txt")
+	}
+	tt.ClickAtWith(0, loose.X+loose.W/2, loose.Y+loose.H/2)
+	hs.settle()
+	expectScmSelection(t, hs, "loose.txt")
+	// The rows are found before a choice puts their subjects in the pane
+	// below, where their texts would find the header's too. The files
+	// pane keeps the height a ratio sets, so the commits stay where they
+	// were found however its content changes.
+	a.window.ScmTab = "history"
+	a.window.ScmHistoryRatio = 0.4
+	hs.settle()
 	at := map[string]ui.Rect{}
-	for _, name := range []string{"loose.txt", "fourth", "third", "second"} {
+	for _, name := range []string{"fourth", "third", "second"} {
 		b, ok := tt.Find(name)
 		if !ok {
 			t.Fatalf("missing %s", name)
@@ -293,10 +212,11 @@ func TestScmCommitSelectionAndCopy(t *testing.T) {
 		tt.ClickAtWith(mods, b.X+b.W/2, b.Y+b.H/2)
 		hs.settle()
 	}
-	// A file chosen is let go by a commit chosen, and the other way round.
-	click(0, "loose.txt")
 	click(0, "fourth")
-	expectScmSelection(t, hs)
+	if got := chosen(); got != "fourth" {
+		t.Fatalf("a click chose %q", got)
+	}
+	expectScmSelection(t, hs, "loose.txt")
 	hs.command("copy")
 	if got := tt.Clipboard(); got != short("fourth") {
 		t.Fatalf("copied after a click %q", got)
@@ -331,9 +251,4 @@ func TestScmCommitSelectionAndCopy(t *testing.T) {
 	if got := chosen(); got != "fourth,third,second,first" {
 		t.Fatalf("Select All chose %q", got)
 	}
-	click(0, "loose.txt")
-	if got := chosen(); got != "" {
-		t.Fatalf("file click kept commits %q", got)
-	}
-	expectScmSelection(t, hs, "loose.txt")
 }

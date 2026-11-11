@@ -246,8 +246,9 @@ func TestExplorerDoubleClick(t *testing.T) {
 	wantTabs(t, hs, "README.md", "main.go", "go.mod*")
 }
 
-// A click on a commit previews its changes, in the tab a file's preview
-// has too; Enter keeps it, and a preview comes back as one.
+// A commit previewed shows its changes in the tab a file's preview has
+// too, which the next commit previewed replaces; a commit kept stays, and
+// the preview comes back as one.
 func TestCommitPreviewTab(t *testing.T) {
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
@@ -259,25 +260,18 @@ func TestCommitPreviewTab(t *testing.T) {
 	wantTabs(t, hs, "go.mod*")
 	a.run("view.scm")
 	hs.settleGit()
-	if err := tt.Click("Trim main"); err != nil {
-		t.Fatal(err)
-	}
+	a.previewCommit(a.git.history[0])
 	hs.settleGit()
 	wantTabs(t, hs, "Trim main*")
-	if err := tt.Click("first"); err != nil {
-		t.Fatal(err)
-	}
+	a.previewCommit(a.git.history[1])
 	hs.settleGit()
 	wantTabs(t, hs, "first*")
 
-	// Enter, as a double click does, keeps it: the keyboard stayed in
-	// the list.
-	tt.Key(0, ui.KeyEnter)
+	// Kept, the commit's tab stays where its preview was, and the next
+	// preview comes beside it.
+	a.showCommit(a.git.history[1], true)
 	hs.settleGit()
-	wantTabs(t, hs, "first")
-	if err := tt.Click("Trim main"); err != nil {
-		t.Fatal(err)
-	}
+	a.previewCommit(a.git.history[0])
 	hs.settleGit()
 	wantTabs(t, hs, "first", "Trim main*")
 	if got := a.window.Columns[0].Tabs; len(got) != 2 || got[0].Transient || !got[1].Transient {

@@ -5928,6 +5928,16 @@ func (msgs Messages) GoToScope(label string) string {
 	return Catalog.Format(msgs.locale, "goToScope", map[string]any{"label": label})
 }
 
+// GroupChanged says "Changed"
+// in the language the app shows.
+func GroupChanged() string { return In(i18n.Locale()).GroupChanged() }
+
+// GroupChanged says "Changed"
+// in the language of msgs.
+func (msgs Messages) GroupChanged() string {
+	return Catalog.Format(msgs.locale, "groupChanged", nil)
+}
+
 // GroupChanges says "Changes"
 // in the language the app shows.
 func GroupChanges() string { return In(i18n.Locale()).GroupChanges() }
@@ -10836,6 +10846,16 @@ func (msgs Messages) ScmResizeChanges() string {
 	return Catalog.Format(msgs.locale, "scmResizeChanges", nil)
 }
 
+// ScmResizeHistory says "Resize Commits and Files"
+// in the language the app shows.
+func ScmResizeHistory() string { return In(i18n.Locale()).ScmResizeHistory() }
+
+// ScmResizeHistory says "Resize Commits and Files"
+// in the language of msgs.
+func (msgs Messages) ScmResizeHistory() string {
+	return Catalog.Format(msgs.locale, "scmResizeHistory", nil)
+}
+
 // ScmRevealInExplorer says "Reveal in Explorer"
 // in the language the app shows.
 func ScmRevealInExplorer() string { return In(i18n.Locale()).ScmRevealInExplorer() }
@@ -11074,6 +11094,46 @@ func ScmHideCommitFiles() string { return In(i18n.Locale()).ScmHideCommitFiles()
 // in the language of msgs.
 func (msgs Messages) ScmHideCommitFiles() string {
 	return Catalog.Format(msgs.locale, "scmHideCommitFiles", nil)
+}
+
+// ScmChooseCommit says "Choose a commit above to see the files it changed."
+// in the language the app shows.
+func ScmChooseCommit() string { return In(i18n.Locale()).ScmChooseCommit() }
+
+// ScmChooseCommit says "Choose a commit above to see the files it changed."
+// in the language of msgs.
+func (msgs Messages) ScmChooseCommit() string {
+	return Catalog.Format(msgs.locale, "scmChooseCommit", nil)
+}
+
+// ScmTabChanges says "Changes"
+// in the language the app shows.
+func ScmTabChanges() string { return In(i18n.Locale()).ScmTabChanges() }
+
+// ScmTabChanges says "Changes"
+// in the language of msgs.
+func (msgs Messages) ScmTabChanges() string {
+	return Catalog.Format(msgs.locale, "scmTabChanges", nil)
+}
+
+// ScmTabHistory says "History"
+// in the language the app shows.
+func ScmTabHistory() string { return In(i18n.Locale()).ScmTabHistory() }
+
+// ScmTabHistory says "History"
+// in the language of msgs.
+func (msgs Messages) ScmTabHistory() string {
+	return Catalog.Format(msgs.locale, "scmTabHistory", nil)
+}
+
+// ScmViewAsList says "View as List"
+// in the language the app shows.
+func ScmViewAsList() string { return In(i18n.Locale()).ScmViewAsList() }
+
+// ScmViewAsList says "View as List"
+// in the language of msgs.
+func (msgs Messages) ScmViewAsList() string {
+	return Catalog.Format(msgs.locale, "scmViewAsList", nil)
 }
 
 // ScmWriteMessage says "Write the Message with AI"
