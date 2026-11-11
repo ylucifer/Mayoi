@@ -48,8 +48,8 @@ func (a *app) scmTabBar(c *ui.Context) {
 	row := ui.Row(c).Height(30).Shrink(0).Padding(0, 10, 0, 10).Gap(4).AlignItems(ui.Center)
 	history := a.window.ScmTab == "history"
 	row.Children(func() {
-		a.scmTab(c, locales.ScmTabChanges(), "", history)
-		a.scmTab(c, locales.ScmTabHistory(), "history", !history)
+		a.scmTab(c, locales.ScmTabChanges(), "", !history)
+		a.scmTab(c, locales.ScmTabHistory(), "history", history)
 		ui.Spacer(c)
 		tree := a.settings.ScmTree
 		label := locales.ScmViewAsTree()

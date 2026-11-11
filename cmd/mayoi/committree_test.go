@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"mayoi/locales"
 )
 
 // showTree spells the rows of a tree of files, a folder's name ending in
@@ -154,6 +156,45 @@ func TestCommitFilesInHistory(t *testing.T) {
 	}
 	if len(v.files) != 1 || v.files[0].path != hs.path("notes.txt") {
 		t.Errorf("%d files in the tab, want notes.txt alone", len(v.files))
+	}
+}
+
+// The tabs switch: the changes show at first, a click on History shows
+// the commits of the branch, and a click on Changes goes back.
+func TestScmTabsSwitch(t *testing.T) {
+	hs := newHarness(t, true)
+	git := hs.gitRepo()
+	a, tt := hs.a, hs.tt
+	if err := os.WriteFile(hs.path("main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-qam", "second")
+	os.WriteFile(hs.path("main.go"), []byte("package main // changed\n"), 0o644)
+	a.run("view.scm")
+	hs.settleGit()
+	hs.settle()
+	if a.window.ScmTab == "history" {
+		t.Fatal("the changes tab is not the default")
+	}
+	if !tt.HasText("CHANGED") {
+		t.Fatalf("no changes at first: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.ScmTabHistory()); err != nil {
+		t.Fatal(err)
+	}
+	hs.settle()
+	if a.window.ScmTab != "history" {
+		t.Fatal("the history tab did not switch")
+	}
+	if !tt.HasText("second") {
+		t.Fatalf("no commits in the history tab: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.ScmTabChanges()); err != nil {
+		t.Fatal(err)
+	}
+	hs.settle()
+	if a.window.ScmTab == "history" || !tt.HasText("CHANGED") {
+		t.Fatal("the changes tab did not come back")
 	}
 }
 
