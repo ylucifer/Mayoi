@@ -231,15 +231,3 @@ func (a *app) statusMascot(c *ui.Context, m *mascot) {
 		a.drawMascot(pt, m, ui.Rect{X: r.X + 6, Y: r.Y + (r.H-h)/2, W: w, H: h}, cell, bg, still, true)
 	})
 }
-
-// welcomeMascot is the character in the logo's place on the welcome
-// page.
-func (a *app) welcomeMascot(c *ui.Context, m *mascot) {
-	const cell = 4
-	w, h := m.size(cell)
-	still := a.mascotStill(c)
-	bg := a.pal.editor
-	ui.Row(c.Key("welcome:mascot")).Size(w, h).Tooltip(a.mascotTip(m)).Draw(func(pt *ui.Painter, r ui.Rect) {
-		a.drawMascot(pt, m, r, cell, bg, still, false)
-	})
-}

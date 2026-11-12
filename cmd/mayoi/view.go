@@ -1,11 +1,7 @@
 package main
 
 import (
-	"bytes"
-	_ "embed"
 	"fmt"
-	"image"
-	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -13,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -1437,30 +1432,8 @@ func abs(n int) int {
 	return n
 }
 
-// iconArt is the app icon's art, which tools/icongen places on the
-// macOS icon grid.
-//
-//go:embed icon-art.png
-var iconArt []byte
-
-// iconFrame is the width of the art's own pixel tile border, which the
-// icon crops, in pixels of the 1254 px art; as in tools/icongen.
-const iconFrame = 52
-
-// logo is Mayoi's mark: the app icon itself, its border cropped as on
-// the Dock, decoded the first time the welcome page shows.
-var logo = sync.OnceValue(func() *ui.Bitmap {
-	art, err := png.Decode(bytes.NewReader(iconArt))
-	if err != nil {
-		panic(err)
-	}
-	return ui.NewBitmap(art.(interface {
-		SubImage(image.Rectangle) image.Image
-	}).SubImage(art.Bounds().Inset(iconFrame)))
-})
-
-// welcome shows while no file is open: what to start with, and the
-// folders opened last.
+// welcome shows while no file is open: a window of a folder shows
+// nothing there, and a window without one, the folders opened last.
 func (a *app) welcome(c *ui.Context) {
 	p := a.pal
 	// Centered in the view, and scrolled when the window is too short.
@@ -1470,120 +1443,61 @@ func (a *app) welcome(c *ui.Context) {
 		still := a.blurred || c.Preferences().ReduceMotion
 		page.Draw(func(pt *ui.Painter, r ui.Rect) { a.drawRain(pt, r, still) })
 	}
+	// The folders opened last, but this window's: none of them where a
+	// folder is open, whose page keeps without content.
+	if a.root != "" {
+		return
+	}
+	recent := a.settings.RecentExcept("")
 	page.Children(func() {
 		ui.Column(c).FillWidth().MinHeight(view.H).Center().Padding(40, 24, 64).Children(func() {
-			content := ui.Column(c).Width(380).MaxWidthPercent(100).Gap(32)
+			content := ui.Column(c).Width(380).MaxWidthPercent(100)
 			if a.settings.Theme == themeMatrix {
 				// Over the rain, which would run through the words.
 				content.Width(380+2*24).Padding(24).Radius(12).Background(p.editor.Alpha(0.88)).Border(1, p.border)
 			}
 			content.Children(func() {
-				// Inset as the rows below, so the logo lines up with their icons.
-				riseIn(ui.Row(c.Key("welcome:head")).Padding(0, 10).Gap(16).AlignItems(ui.Center), 0).Children(func() {
-					if m := a.themeMascot(); m != nil {
-						a.welcomeMascot(c, m)
-					} else {
-						// Clipped to the icon's squircle: 185 of its 824 DIPs.
-						ui.Column(c).Size(52, 52).Radius(52.0 * 185 / 824).Clip().Children(func() {
-							ui.Image(c, logo()).Size(52, 52)
+				a.welcomeSection(c, locales.WelcomeRecent(), 0, func() {
+					if len(recent) == 0 {
+						ui.Text(c, locales.RecentNone()).FontSize(13).TextColor(p.muted).Padding(0, 10)
+						return
+					}
+					for _, dir := range recent[:min(6, len(recent))] {
+						r := ui.ButtonBase(c.Key("recent:"+dir)).FillWidth().Height(welcomeRowH).Padding(0, 10).Radius(6).Gap(10).
+							Justify(ui.Start).AlignItems(ui.Center).Label(locales.RecentOpenLabel(dir)).Tooltip(shortenHome(dir))
+						if r.Hovered() {
+							r.Background(p.hover)
+						}
+						r.Transition(hoverFade)
+						r.Children(func() {
+							icon := iconFolder
+							if remote.Is(dir) {
+								icon = iconServer
+							}
+							ui.Icon(c, icon).FontSize(15).TextColor(p.accent)
+							ui.Text(c, filepath.Base(dir)).FontSize(13).TextColor(p.text).SingleLine().Shrink(0)
+							ui.Text(c, shortenHome(filepath.Dir(dir))).FontSize(12).TextColor(p.faint).SingleLine().Shrink(1)
 						})
-					}
-					ui.Column(c).Gap(3).Children(func() {
-						ui.Text(c, "Mayoi").FontSize(26).FontWeight(600).LetterSpacing(-0.3).TextColor(p.text)
-						ui.Text(c, locales.WelcomeTagline()).FontSize(13).TextColor(p.muted)
-					})
-				})
-				if v := a.host.update(); v != "" {
-					a.welcomeSection(c, locales.WelcomeUpdate(), 30*time.Millisecond, func() {
-						a.welcomeAction(c, iconUpdate, locales.UpdateAvailable(v), "", a.host.installUpdate)
-					})
-				}
-				a.welcomeSection(c, locales.WelcomeStart(), 60*time.Millisecond, func() {
-					if a.root == "" {
-						a.welcomeAction(c, iconFolderOpen, locales.CmdFileOpenFolder(), a.keyHint("file.openFolder"), a.chooseFolder)
-						if remoteSupported {
-							a.welcomeAction(c, iconServer, locales.CmdRemoteConnect(), a.keyHint("remote.connect"), a.openRemotePicker)
-						}
-					} else {
-						a.welcomeAction(c, iconFileSearch, locales.CmdGoQuickOpen(), a.keyHint("go.quickOpen"), func() { a.openQuick("") })
-						a.welcomeAction(c, iconSearch, locales.CmdEditFindInFiles(), a.keyHint("edit.findInFiles"), func() { a.showSearch(false) })
-					}
-					a.welcomeAction(c, iconCommand, locales.CmdGoCommands(), a.keyHint("go.commands"), func() { a.openQuick(">") })
-					a.welcomeAction(c, iconFilePlus, locales.CmdFileNew(), a.keyHint("file.new"), a.newFile)
-					a.welcomeAction(c, iconTerminal, locales.CmdViewTerminal(), a.keyHint("view.terminal"), a.togglePanel)
-					a.welcomeAction(c, iconSidebar, locales.CmdViewSidebar(), a.keyHint("view.sidebar"), a.toggleSidebar)
-					a.welcomeAction(c, iconSparkles, locales.CmdViewSelectTheme(), a.keyHint("view.selectTheme"), a.openThemePicker)
-					if a.host.account() == "" && a.settings.Path() != "" {
-						a.welcomeAction(c, iconCloud, locales.CmdAccountSignIn(), "", func() { a.host.signIn() })
-					}
-				})
-				var recent []string
-				if a.root == "" {
-					recent = a.settings.RecentExcept("")
-				}
-				if len(recent) > 0 {
-					a.welcomeSection(c, locales.WelcomeRecent(), 120*time.Millisecond, func() {
-						for _, dir := range recent[:min(6, len(recent))] {
-							r := ui.ButtonBase(c.Key("recent:"+dir)).FillWidth().Height(welcomeRowH).Padding(0, 10).Radius(6).Gap(10).
-								Justify(ui.Start).AlignItems(ui.Center).Label(locales.RecentOpenLabel(dir)).Tooltip(shortenHome(dir))
-							if r.Hovered() {
-								r.Background(p.hover)
-							}
-							r.Transition(hoverFade)
-							r.Children(func() {
-								icon := iconFolder
-								if remote.Is(dir) {
-									icon = iconServer
-								}
-								ui.Icon(c, icon).FontSize(15).TextColor(p.accent)
-								ui.Text(c, filepath.Base(dir)).FontSize(13).TextColor(p.text).SingleLine().Shrink(0)
-								ui.Text(c, shortenHome(filepath.Dir(dir))).FontSize(12).TextColor(p.faint).SingleLine().Shrink(1)
-							})
-							// With Cmd, in a window of its own.
-							switch {
-							case r.Focused() && c.Shortcut(ui.Cmd, ui.KeyEnter):
+						// With Cmd, in a window of its own.
+						switch {
+						case r.Focused() && c.Shortcut(ui.Cmd, ui.KeyEnter):
+							a.host.newWindow(dir)
+						case r.Clicked():
+							if r.ClickModifiers()&ui.Cmd != 0 {
 								a.host.newWindow(dir)
-							case r.Clicked():
-								if r.ClickModifiers()&ui.Cmd != 0 {
-									a.host.newWindow(dir)
-								} else {
-									a.switchFolder(dir)
-								}
+							} else {
+								a.switchFolder(dir)
 							}
 						}
-						// The rest, in Open Recent's picker.
-						if len(recent) > 6 {
-							a.welcomeAction(c, iconMore, locales.MenuOpenRecentMore(), a.keyHint("file.openRecent"), a.openRecentPicker)
-						}
-					})
-				}
-				a.welcomeStar(c)
+					}
+					// The rest, in Open Recent's picker.
+					if len(recent) > 6 {
+						a.welcomeAction(c, iconMore, locales.MenuOpenRecentMore(), a.keyHint("file.openRecent"), a.openRecentPicker)
+					}
+				})
 			})
 		})
 	})
-}
-
-// repoURL is Mayoi's repository on GitHub.
-const repoURL = "https://github.com/sorrycc/Mayoi"
-
-// welcomeStar is the link at the foot of the welcome page that opens
-// Mayoi's repository, to star it: quieter than the rows above it.
-func (a *app) welcomeStar(c *ui.Context) {
-	p := a.pal
-	r := ui.ButtonBase(c.Key("welcome:star")).AlignSelf(ui.Start).Height(24).Padding(0, 10).Radius(6).Gap(6).
-		AlignItems(ui.Center).Label(locales.WelcomeStar()).Tooltip(repoURL)
-	col := p.faint
-	if r.Hovered() {
-		col = p.accent
-	}
-	col = r.AnimateColor("text", col, ui.Animation{Duration: hoverFade.Duration})
-	riseIn(r, 150*time.Millisecond).Children(func() {
-		ui.Icon(c, iconStar).FontSize(13).TextColor(col)
-		ui.Text(c, locales.WelcomeStar()).FontSize(12).TextColor(col).SingleLine()
-	})
-	if r.Clicked() {
-		a.services.OpenURL(repoURL)
-	}
 }
 
 // welcomeRowH is the height of every row of the welcome page, with keys

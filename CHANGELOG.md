@@ -14,6 +14,7 @@ needs a `## <version>` section here, or its build fails.
 - The chosen rows of the pickers, as Go to File, keep their text over the mark of the choice, which Islands Dark's solid chosen color used to cover.
 - Starting Mayoi opens the welcome page instead of the last session's folders and tabs.
 - A folder of the last session reopens with its tabs from the welcome page's recent folders.
+- The welcome page lists only the recently opened folders, and only while no folder is open.
 - Opening a file from the command line, as `mayoi main.go`, opens it alone instead of with the last session's windows.
 - On Windows, double-clicking Mayoi.exe no longer opens a command line window.
 - **Go › Back** and **Go › Forward** return the caret through the jumps of navigation: definitions, Go to File, a line and symbols.

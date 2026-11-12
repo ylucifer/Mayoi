@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"mayoi/internal/settings"
+	"mayoi/locales"
 	"os"
 	"path/filepath"
 	"slices"
@@ -299,8 +300,10 @@ func TestClosingAsksForTheLastTabOfADocument(t *testing.T) {
 	if len(a.docs) != 0 || len(a.cols) != 1 || len(a.cols[0].tabs) != 0 {
 		t.Fatalf("closed: %d documents, %d columns", len(a.docs), len(a.cols))
 	}
-	if !tt.HasText("a small, quick code editor") {
-		t.Error("no welcome page after the last tab")
+	// A window of a folder shows nothing where its tabs were; the recent
+	// folders are the welcome of a window without one.
+	if tt.HasText(strings.ToUpper(locales.WelcomeRecent())) {
+		t.Error("the welcome page of a folder shows the recent folders")
 	}
 }
 
