@@ -9,4 +9,6 @@ mygo_windows_*.syso
 /.qoder/worktrees/
 /.shots/
 mayoi.exe
+/Mayoi*.exe
+/data/
 .opencode/

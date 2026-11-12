@@ -5,6 +5,7 @@ needs a `## <version>` section here, or its build fails.
 
 ## Unreleased
 
+- A `data` folder beside `Mayoi.exe` makes the app portable: the settings and window state stay beside it, not in the user profile.
 - Source Control's sidebar becomes two tabs, **Changes** and **History**: the changes list their files alone, and the history lists the branch's commits with the files of the one chosen below them.
 - Source Control lists the changes in two groups, Changed and Untracked, without staging: every file that differs from HEAD shows once, and a button switches the lists between flat and a tree of folders.
 - Clicking a file of Source Control opens its diff alone in a tab of its own, against HEAD for the changes and against its parent for a commit's files.
