@@ -50,6 +50,11 @@ const (
 // showsCommitFiles reports whether a diff shows the panel of its files:
 // a commit's, once it has files, when the panel is open.
 func (a *app) showsCommitFiles(v *diffView) bool {
+	// A diff opened for one file shows no panel: it has the one file
+	// alone, as the IDEA look's source control opens them.
+	if v.only != nil {
+		return false
+	}
 	return v.commit != nil && len(v.files) > 0 && a.window.CommitFilesOpen
 }
 

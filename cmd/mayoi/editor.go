@@ -296,7 +296,7 @@ func (a *app) editorView(c *ui.Context, d *editor) {
 			TabSize(float32(f.tabSize)).FillHeight().
 			Padding(editorPadY, padR, editorPadY, textX).
 			Label(locales.EditorLabel(d.name())).
-			ReadOnly(vimKeys || a.chording() || d.locked())
+			ReadOnly(vimKeys || a.chording() || d.locked() || !a.writable())
 		a.takeKeys(area, placeEditor, func(ev ui.InputEvent) bool {
 			switch ev.Kind {
 			case ui.InputPointerDown:
@@ -465,6 +465,7 @@ func (a *app) editorView(c *ui.Context, d *editor) {
 				d.reviewHover = g.at(py + d.vscroll.Y - editorPadY)
 			}
 		}
+		a.ideaHover(d, area, g, snap, textX)
 
 		// The lines in view.
 		first, last := a.linesInView(g, d.vscroll.Y, view.H)
@@ -527,6 +528,9 @@ func (a *app) editorView(c *ui.Context, d *editor) {
 		runX := func(m lineRun) (float32, float32) {
 			s, _ := snap.LineRange(m.line)
 			return f.width(snap.Slice(s, s+m.start)), f.width(snap.Slice(s, s+m.end))
+		}
+		if a.ideaCursor(d) {
+			area = area.Cursor(ui.CursorPointer)
 		}
 
 		lineH, charW, size, family := f.lineH, f.charW, f.size, f.family
@@ -681,6 +685,13 @@ func (a *app) editorView(c *ui.Context, d *editor) {
 				}
 				place(r, w.line, w.x0, w.x1, func(y, x0, x1 float32) {
 					pt.Fill(ui.Rect{X: x0 - 1, Y: y + 1, W: x1 - x0 + 2, H: lineH - 2}, p.word, 3)
+				})
+			}
+			// The word a Ctrl+Click would jump from, underlined while the
+			// keys are held over it, in the accent of the theme.
+			for _, w := range a.ideaHoverMarks(d) {
+				place(r, w.line, w.x0, w.x1, func(y, x0, x1 float32) {
+					pt.Fill(ui.Rect{X: x0, Y: y + lineH - 3, W: x1 - x0, H: 2}, p.accent, 1)
 				})
 			}
 			// The indent guides, at the start of each level of a line's

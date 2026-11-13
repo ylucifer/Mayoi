@@ -9,7 +9,7 @@ import (
 )
 
 // tabBox is a tab as the last frame laid it out, at its own origin.
-var tabBox = ui.Rect{W: 120, H: tabStripH}
+var tabBox = ui.Rect{W: 120, H: tabH()}
 
 // The middle button closes the tab it is on: the press does not show it,
 // and its release closes it, wherever in the tab it is.

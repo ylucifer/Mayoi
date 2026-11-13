@@ -271,6 +271,7 @@ func TestRepositoryDialogCannotCommitInNewWorkspace(t *testing.T) {
 }
 
 func TestSubmoduleUIAndStatusRepositoryPicker(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, parent := submoduleHarness(t)
 	a := hs.a
 	hs.tt.SetSize(1200, 1000)

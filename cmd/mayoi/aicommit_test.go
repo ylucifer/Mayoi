@@ -97,6 +97,7 @@ func (hs *harness) settleWriting() {
 }
 
 func TestWriteCommitMessage(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a

@@ -618,6 +618,12 @@ func (a *app) vimTake(d *editor, r rune) {
 		return
 	}
 	v.keys = v.keys[:0]
+	// A project that is not writable takes no edit of vim's: the keys
+	// that would change the text do nothing, the ones that move and
+	// choose still work.
+	if !a.writable() && cmd.changes() {
+		return
+	}
 	switch cmd.key {
 	case "q":
 		a.vimRec, a.vimRecKeys = cmd.arg, nil

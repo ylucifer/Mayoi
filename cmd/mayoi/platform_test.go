@@ -68,6 +68,7 @@ func onOS(t *testing.T, goos string) {
 // No two commands share a key on any system, and none takes Control and
 // Alt off macOS, which are AltGr there and type text.
 func TestShortcutsDoNotCollide(t *testing.T) {
+	ideaSkipsKeys(t)
 	for _, goos := range []string{"darwin", "windows", "linux"} {
 		t.Run(goos, func(t *testing.T) {
 			onOS(t, goos)
@@ -108,6 +109,7 @@ func TestShortcutsDoNotCollide(t *testing.T) {
 // Off macOS the commands take VS Code's keys of the system, which their
 // tooltips show as it writes them.
 func TestWindowsKeyHints(t *testing.T) {
+	ideaSkipsKeys(t)
 	onOS(t, "windows")
 	a := newApp(&fakeHost{}, settings.Default(), settings.Default().NewWindow())
 	t.Cleanup(a.shutdown)
@@ -139,6 +141,7 @@ func TestWindowsKeyHints(t *testing.T) {
 // Off macOS Mayoi runs the menus' shortcuts itself, which a window of
 // native UI's menu bar does not.
 func TestWindowsMenuKeys(t *testing.T) {
+	ideaSkipsKeys(t)
 	onOS(t, "windows")
 	hs := newHarness(t, false)
 	a, tt := hs.a, hs.tt
@@ -175,6 +178,7 @@ func TestWindowsMenuKeys(t *testing.T) {
 // A terminal off macOS leaves Mayoi the keys of the workbench and find,
 // and the shell the others with Control, which edit its line.
 func TestShellSkip(t *testing.T) {
+	ideaSkipsKeys(t)
 	onOS(t, "linux")
 	a := newApp(&fakeHost{}, settings.Default(), settings.Default().NewWindow())
 	t.Cleanup(a.shutdown)

@@ -11,6 +11,8 @@
 
 https://github.com/user-attachments/assets/673e7907-2b2c-4ed6-9093-1ba9633cd61c
 
+> This fork's changes, including its IDEA-style look, themes, shortcuts and settings, are in [docs/IDEA_CHANGES.md](docs/IDEA_CHANGES.md).
+
 ## Features
 
 - **Editor:** tabs, Chroma syntax highlighting, indent guides, sticky scroll, breadcrumbs and word wrap

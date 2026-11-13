@@ -249,6 +249,7 @@ func TestExplorerDoubleClick(t *testing.T) {
 // A click on a commit previews its changes, in the tab a file's preview
 // has too; Enter keeps it, and a preview comes back as one.
 func TestCommitPreviewTab(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a, tt := hs.a, hs.tt

@@ -99,6 +99,9 @@ func (a *app) pasteFiles(dir string) { a.copyPathsInto(a.clipboardSources(), dir
 // copyPathsInto copies files and folders into dir, as a paste or a drop
 // on the explorer does.
 func (a *app) copyPathsInto(srcs []string, dir string) {
+	if a.guardWritable() {
+		return
+	}
 	if len(srcs) == 0 {
 		return
 	}

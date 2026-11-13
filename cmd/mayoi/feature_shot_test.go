@@ -367,7 +367,7 @@ func TestFeatSourceControl(t *testing.T) {
 		if v := a.activeTab().diff; v != nil {
 			for i, r := range v.rows {
 				if r.changed() && v.files[r.file].path == hs.path("cmd/mayoi/wrap.go") {
-					y := titleBarH + tabStripH + crumbsH + editorPadY + float32(v.tops[i])*a.font.lineH - v.scroll.Y + a.font.lineH/2
+					y := titleH() + tabH() + crumbH() + editorPadY + float32(v.tops[i])*a.font.lineH - v.scroll.Y + a.font.lineH/2
 					hs.tt.Move(a.window.SidebarWidth+400, y)
 					break
 				}

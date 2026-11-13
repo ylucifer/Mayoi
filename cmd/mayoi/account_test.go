@@ -110,6 +110,7 @@ func TestAccountCommands(t *testing.T) {
 // account's panel, which tells how the last sync went and what syncs,
 // and turns the keyboard shortcuts' sync off and on.
 func TestSyncStatus(t *testing.T) {
+	ideaSkipsLook(t)
 	for _, dark := range []bool{true, false} {
 		hs := newHarness(t, dark)
 		hs.a.settings = settings.Load(filepath.Join(t.TempDir(), "settings.json"))

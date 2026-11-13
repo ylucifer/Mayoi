@@ -1525,7 +1525,7 @@ func (a *app) reviewSendButton(c *ui.Context) {
 	}
 	p := a.pal
 	tip := a.reviewLabel(locales.ReviewSendTip(k), locales.ReviewSendTipItems(k))
-	b := ui.ButtonBase(c.Key("review-send")).Height(crumbsH-6).Padding(0, 8).Gap(5).Radius(5).Shrink(0).
+	b := ui.ButtonBase(c.Key("review-send")).Height(crumbH()-6).Padding(0, 8).Gap(5).Radius(5).Shrink(0).
 		AlignItems(ui.Center).Label(tip).Tooltip(tip).Margin(0, 6, 0, 0)
 	switch {
 	case b.Pressed():
@@ -1555,7 +1555,7 @@ func (a *app) reviewStatus(c *ui.Context, text func(string) ui.Element) {
 	}
 	p := a.pal
 	tip := a.reviewLabel(locales.ReviewStatusTip(k), locales.ReviewStatusTipItems(k))
-	b := ui.ButtonBase(c.Key("status:review")).Height(statusBarH-6).Padding(0, 6).Gap(5).Radius(4).
+	b := ui.ButtonBase(c.Key("status:review")).Height(statusItemH()).Padding(0, 6).Gap(5).Radius(4).
 		AlignItems(ui.Center).Label(tip).Tooltip(tip)
 	if b.Hovered() {
 		b.Background(p.hover)

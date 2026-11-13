@@ -918,6 +918,10 @@ func TestMergeReopenResolved(t *testing.T) {
 
 func TestMergeViewFilesBar(t *testing.T) {
 	hs := newHarness(t, true)
+	// The IDEA look's stripes take 88 points of the editor's room, which
+	// the bar needs for its counts: the window is that much the wider.
+	hs.tt.SetSize(1200+int(stripeInset())*2, 760)
+	hs.settle()
 	hs.mergeFilesRepo()
 	a := hs.a
 	v := hs.mergeOfRel("one.txt")
@@ -1619,7 +1623,7 @@ func TestMergeActionsOverflowMenuActs(t *testing.T) {
 	hs := newHarness(t, true)
 	v := hs.mergeOverflowSetup(t)
 	// The bar of the conflict cannot hold its actions at this width.
-	hs.tt.SetSize(760, 640)
+	hs.tt.SetSize(760+int(stripeInset())*2, 640)
 	hs.settle()
 	if _, ok := hs.tt.Find(locales.MergeUseRight()); ok {
 		t.Fatal("Resolve using Right still stands on the bar at 760")
@@ -1628,7 +1632,7 @@ func TestMergeActionsOverflowMenuActs(t *testing.T) {
 	if !ok {
 		t.Fatal("the bar of the conflict is gone altogether")
 	}
-	hs.tt.ClickAt(760-25, box.Y+box.H/2)
+	hs.tt.ClickAt(float32(760+int(stripeInset()))-25, box.Y+box.H/2)
 	if !slices.Contains(hs.tt.Menu(), locales.MergeUseRight()) {
 		t.Fatalf("the conflict bar's overflow lacks Resolve using Right: %q", hs.tt.Menu())
 	}

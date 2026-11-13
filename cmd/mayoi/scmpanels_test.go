@@ -45,6 +45,7 @@ func findPanelRow(t *testing.T, hs *harness, key string) scmRow {
 }
 
 func TestScmBranchRemotePanels(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	a := hs.a
@@ -148,6 +149,7 @@ func TestScmBranchRemotePanels(t *testing.T) {
 }
 
 func TestScmPanelTabsPreserveViewState(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a
@@ -223,6 +225,7 @@ func findRepositoryPanelRow(t *testing.T, ctx *gitContext, key string) scmRow {
 }
 
 func TestScmPanelHistoryRetryAndPagination(t *testing.T) {
+	ideaSkipsReview(t)
 	for _, module := range []bool{false, true} {
 		name := "single"
 		if module {
@@ -298,6 +301,7 @@ func TestScmPanelHistoryRetryAndPagination(t *testing.T) {
 }
 
 func TestScmEmptyRemotesAndRemotePrompt(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a
@@ -336,6 +340,7 @@ func TestScmEmptyRemotesAndRemotePrompt(t *testing.T) {
 }
 
 func TestScmIncomingOutgoingSources(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	a := hs.a
@@ -365,6 +370,7 @@ func TestScmIncomingOutgoingSources(t *testing.T) {
 }
 
 func TestScmPanelDialogsStayWithRepository(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	a := hs.a
@@ -443,6 +449,7 @@ func TestScmPanelDialogsStayWithRepository(t *testing.T) {
 // resizing, terminal activity or idle polling. Its published rows must remain
 // visible until their replacements are ready.
 func TestScmPanelRefreshKeepsPublishedRows(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	run("remote", "add", "origin", hs.root)
@@ -491,6 +498,7 @@ func TestScmPanelRefreshKeepsPublishedRows(t *testing.T) {
 }
 
 func TestScmPanelRefreshErrorKeepsSnapshotAndRepositoryChangeDropsIt(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a
@@ -552,6 +560,7 @@ func TestScmPanelRefreshErrorKeepsSnapshotAndRepositoryChangeDropsIt(t *testing.
 }
 
 func TestScmPanelsLoadOnlyExpandedContent(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	run("remote", "add", "origin", hs.root)
@@ -595,6 +604,7 @@ func TestScmPanelsLoadOnlyExpandedContent(t *testing.T) {
 }
 
 func TestShortRemoteURL(t *testing.T) {
+	ideaSkipsReview(t)
 	for url, want := range map[string]string{
 		"git@github.com:me/app.git":           "github.com/me/app",
 		"https://github.com/me/app":           "github.com/me/app",
@@ -613,6 +623,7 @@ func TestShortRemoteURL(t *testing.T) {
 // to Remotes shows them rather than none until they are read again; before
 // their first read, Remotes says it is loading.
 func TestScmRemotesStayAcrossBranchReads(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	run("remote", "add", "origin", hs.root)

@@ -33,6 +33,11 @@ type repositoryChangeRow struct {
 }
 
 func (a *gitContext) changesExpanded() bool {
+	if ideaLayout {
+		// The review has no commit controls: a repository's changes show
+		// while it has any.
+		return a.changeCount() > 0
+	}
 	if a.expanded != nil {
 		return *a.expanded
 	}
@@ -48,7 +53,12 @@ func (a *app) repositoryChangeRows(contexts []*gitContext) []repositoryChangeRow
 			continue
 		}
 		view := repo.changesContext()
-		rows = append(rows, repositoryChangeRow{repo: view, kind: repositoryCommit, key: root + ":input"})
+		// The IDEA look's review has no commit box: the row that holds it
+		// stays out of the multi-repository list, as it does of the
+		// sidebar's own.
+		if !ideaLayout {
+			rows = append(rows, repositoryChangeRow{repo: view, kind: repositoryCommit, key: root + ":input"})
+		}
 		changes := view.scmRows()
 		if len(changes) == 0 && repo.git.status != nil {
 			rows = append(rows, repositoryChangeRow{repo: view, kind: repositoryClean, key: root + ":clean"})
@@ -65,6 +75,13 @@ func (a *app) scmView(c *ui.Context) {
 	if contexts[0].git.repo == nil && len(contexts) > 1 {
 		// The folder is not a work tree; those under it are (#17).
 		contexts = contexts[1:]
+	}
+	if ideaLayout {
+		// The review's source control: the tabs of the changes and the
+		// history, or the repositories' changes and histories. It lives
+		// in idea_scm.go, ours alone; the body below stays as it is.
+		a.ideaScmView(c, contexts)
+		return
 	}
 	if len(contexts) == 1 {
 		contexts[0].scm.section = scmFull

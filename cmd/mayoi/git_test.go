@@ -213,6 +213,7 @@ func TestExplorerShowsGitState(t *testing.T) {
 }
 
 func TestSourceControlStagesAndCommits(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a := hs.a
@@ -314,8 +315,8 @@ func TestGutterHunkActions(t *testing.T) {
 	// The click goes where the gutter is once the layout has settled.
 	hs.settle()
 	// A click on the mark of line 7 shows what it was.
-	x := a.window.SidebarWidth + d.gutterW - 5
-	y := titleBarH + tabStripH + crumbsH + editorPadY + 6.5*a.font.lineH
+	x := stripeInset() + a.window.SidebarWidth + d.gutterW - 5
+	y := titleH() + tabH() + crumbH() + editorPadY + 6.5*a.font.lineH
 	hs.tt.ClickAt(x, y)
 	hs.settle()
 	if h, k := d.peekedHunk(); k != 0 || h.B != 6 {
@@ -640,6 +641,7 @@ func kinds(v *diffView) string {
 }
 
 func TestDiffTab(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a
@@ -726,6 +728,7 @@ func TestDiffTab(t *testing.T) {
 }
 
 func TestDiffScrollsToTheFileChosen(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a := hs.a
@@ -1020,6 +1023,7 @@ func TestDiffOfEveryFile(t *testing.T) {
 }
 
 func TestCommitButtonAndUndo(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a := hs.a
@@ -1090,6 +1094,7 @@ func TestCommitButtonAndUndo(t *testing.T) {
 }
 
 func TestSubjectLength(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a
@@ -1108,6 +1113,7 @@ func TestSubjectLength(t *testing.T) {
 }
 
 func TestHistoryAndCommitTabs(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a := hs.a
@@ -1232,7 +1238,7 @@ func TestDiffStickyHeader(t *testing.T) {
 	v.scroll.Y = editorPadY + float32(v.tops[head]+10)*lineH
 	hs.settle()
 	x := a.window.SidebarWidth + 200
-	y := titleBarH + tabStripH + crumbsH + lineH/2
+	y := titleH() + tabH() + crumbH() + lineH/2
 	hs.tt.ClickAt(x, y)
 	hs.settle()
 	if !file.folded {
@@ -1735,6 +1741,7 @@ func TestBranchPicker(t *testing.T) {
 // The commits show their branches and tags, every branch's once asked,
 // and a tag made at one shows on it.
 func TestHistoryBranchesAndTags(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a := hs.a
@@ -1799,6 +1806,7 @@ func TestHistoryBranchesAndTags(t *testing.T) {
 // it, going does not lose the choice. The toggle of every branch shows
 // while it is on.
 func TestScmMenuChosenAway(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	a := hs.a

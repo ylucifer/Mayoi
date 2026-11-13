@@ -27,6 +27,10 @@ const (
 	groupChanges
 	groupUntracked
 	groupCommits // the last commits of HEAD
+	// The review's groups, ours: every file that differs from HEAD,
+	// staged or not, and those Git does not track.
+	groupChanged
+	groupNew
 	groupCount
 )
 
@@ -41,6 +45,10 @@ func groupName(group scmGroup) string {
 		return locales.GroupChanges()
 	case groupUntracked:
 		return locales.GroupUntracked()
+	case groupNew:
+		return locales.GroupUntracked()
+	case groupChanged:
+		return locales.GroupChanged()
 	}
 	return locales.GroupCommits()
 }
@@ -121,6 +129,18 @@ type scmState struct {
 	commitFiles map[string]*commitFilesRead
 	commitsGen  int
 	rowsCommits int
+	// The review's, ours: commit is the hash of the commit of the
+	// history chosen, whose files the pane below it shows; files that
+	// pane's list, and frow its cursor. pickCommit is set for a history
+	// whose commits a click chooses, for the pane below it, rather than
+	// previews. marked is the path of the file whose diff the window
+	// showed last, which the pane marked: it marks once, not anew each
+	// frame, so that the pane still scrolls while the tab stands.
+	commit     string
+	files      ui.ListState
+	frow       int
+	pickCommit bool
+	marked     string
 	// rowsGen counts the rows made; appear follows them as they come, as
 	// of appearGen, for the section and the layout of appearScope.
 	rowsGen     int
@@ -183,6 +203,12 @@ func groupStatus(st *git.Status) [groupCount][]git.Entry {
 // the files of those open, then the last commits and repository panel. They are made again
 // only when the status, the groups closed or the history change.
 func (a *gitContext) scmRows() []scmRow {
+	if ideaLayout {
+		// The review's rows: the changes in two groups, or the last
+		// commits of the branch, as the section shows. idea_scm.go has
+		// it, ours alone; the body below stays as it is.
+		return a.ideaScmRows()
+	}
 	s := a.scm
 	g := a.git
 	tree := a.app.settings.ScmTree
@@ -475,6 +501,13 @@ func (a *gitContext) scmCommitControls(c *ui.Context) {
 }
 
 func (a *gitContext) scmList(c *ui.Context) {
+	if ideaLayout {
+		// The review's list: the rows without the panels' and the commit
+		// box's parts, filling the tab. idea_scm.go has it, ours alone;
+		// the body below stays as it is.
+		a.ideaScmList(c)
+		return
+	}
 	p, g := a.app.pal, a.git
 	if a.scm.section != scmChanges {
 		a.refreshScmPanels()
@@ -1034,6 +1067,11 @@ func (a *gitContext) scmFile(c *ui.Context, r scmRow, action *func()) {
 	}
 	if a.scm.selection.Has(r.key) {
 		row.Background(p.active)
+	} else if ideaLayout && a.app.activeOnePath() == e.Path {
+		// The review marks the row of the file the window diffs as well:
+		// switching tabs moves the mark with the tab, whatever the list
+		// itself has chosen.
+		row.Background(p.active)
 	}
 	hovered := row.Hovered()
 	clicked := row.Clicked()
@@ -1202,6 +1240,12 @@ func (a *gitContext) copyChosenCommits(rows []scmRow) bool {
 // in the preview tab, which Enter or a double click keeps; Cmd and Shift
 // choose more commits with it.
 func (a *gitContext) scmCommit(c *ui.Context, r scmRow, action *func()) {
+	if ideaLayout {
+		// The review's commit row: no arrow to files below it, which the
+		// history pane shows instead. idea_scm.go has it, ours alone.
+		a.ideaScmCommit(c, r, action)
+		return
+	}
 	p := a.app.pal
 	cm := r.commit
 	g := a.git
@@ -1519,6 +1563,13 @@ func (a *app) refBadge(c *ui.Context, b refBadge, lane ui.Color, maxW float32) {
 // it, moving the branch by it, going on with a command stopped for
 // conflicts, then copying.
 func (a *gitContext) scmCommitMenu(m *ui.Menu, cm *git.Commit, head bool, action *func()) {
+	if ideaLayout {
+		// The review reads the history, and does not move it: the menu
+		// offers its changes, what of it to copy, and the tools that
+		// read it. idea_scm.go has it, ours alone.
+		a.ideaScmCommitMenu(m, cm, action)
+		return
+	}
 	g := a.git
 	busy := g.commanding()
 	var op git.Op
@@ -1710,6 +1761,12 @@ func (a *gitContext) scmFolder(c *ui.Context, r scmRow, action *func()) {
 
 // scmFileMenu is the menu of a changed file's row.
 func (a *gitContext) scmFileMenu(m *ui.Menu, r scmRow, action *func()) {
+	if ideaLayout {
+		// The review reads: the menu offers the changes, the file and
+		// where it is. idea_scm.go has it, ours alone.
+		a.ideaScmFileMenu(m, r, action)
+		return
+	}
 	e := r.e
 	if m.Item(locales.CmdGitOpenChanges()).Disabled(r.group == groupMerge).Chosen() {
 		*action = func() { a.openChange(r, true) }
@@ -1754,6 +1811,13 @@ func (a *gitContext) scmTitleActions(c *ui.Context) {
 
 // scmMenu is the menu of the view's actions.
 func (a *gitContext) scmMenu(m *ui.Menu) {
+	if ideaLayout {
+		// The review reads: the menu offers the changes and the history
+		// it shows, and what of them to open. idea_scm.go has it, ours
+		// alone.
+		a.ideaScmMenu(m)
+		return
+	}
 	g := a.git
 	st := g.status
 	if m.Item(locales.CmdGitCommit()).Disabled(g.commanding()).Chosen() {
@@ -1889,6 +1953,13 @@ func (a *gitContext) chooseScmFile(f *diffFile) {
 // openChange shows the changes of a file of the view: those staged, or
 // those not, or the three-way merge of one in conflict.
 func (a *gitContext) openChange(r scmRow, focus bool) {
+	if ideaLayout {
+		// The review opens one file's changes in a tab of its own, HEAD
+		// beside the work tree, whatever the index holds of the file.
+		// idea_scm.go has it, ours alone.
+		a.showFileDiff(diffTarget{path: r.e.Path, base: diffHead}, focus)
+		return
+	}
 	switch r.group {
 	case groupMerge:
 		a.app.openMerge(r.e.Path, focus)

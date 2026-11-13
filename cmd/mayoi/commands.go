@@ -120,6 +120,8 @@ func (a *app) commandsIn(t locales.Messages) []command {
 		{"go.bracket", t.CmdGoBracket(), "Shift+CmdOrCtrl+\\", a.editActive(goToBracket)},
 		{"go.definition", t.CmdGoDefinition(), "F12", a.goToDefinition},
 		{"go.hover", t.CmdGoHover(), "", a.showHover},
+		{"go.back", t.CmdGoBack(), "CmdOrCtrl+[", a.navBack},
+		{"go.forward", t.CmdGoForward(), "CmdOrCtrl+]", a.navForward},
 		{"go.quickOpen", t.CmdGoQuickOpen(), "CmdOrCtrl+P", func() { a.openQuick("") }},
 		{"go.commands", t.CmdGoCommands(), "Shift+CmdOrCtrl+P", func() { a.openQuick(">") }},
 		{"go.line", t.CmdGoLine(), "Ctrl+G", func() { a.openQuick(":") }},
@@ -241,6 +243,7 @@ func (a *app) commandsIn(t locales.Messages) []command {
 		{"view.theme.qoder", "Qoder", "", func() { a.setTheme(themeQoder) }},
 		{"view.theme.grokbot", "Grok Bot", "", func() { a.setTheme(themeGrokBot) }},
 		{"view.theme.cursor", "Cursor", "", func() { a.setTheme(themeCursor) }},
+		{"view.theme.islandsdark", t.CmdViewThemeIslandsDark(), "", func() { a.setTheme(themeIslandsDark) }},
 		{"view.theme.purplegold", t.CmdViewThemePurpleGold(), "", func() { a.setTheme(themePurpleGold) }},
 		{"view.theme.pumpkin", t.CmdViewThemePumpkin(), "", func() { a.setTheme(themePumpkin) }},
 		{"view.theme.witchsbrew", t.CmdViewThemeWitchsBrew(), "", func() { a.setTheme(themeWitchsBrew) }},
@@ -283,6 +286,12 @@ const recentCommand = "file.recent:"
 func (a *app) run(id string) {
 	if dir, ok := strings.CutPrefix(id, recentCommand); ok {
 		a.switchFolder(dir)
+		return
+	}
+	// A project that is not writable takes none of the commands that
+	// write: the ones of reading and review still run.
+	if !a.writable() && unwritable[id] {
+		a.tell(note{message: locales.ReadOnlyHint()})
 		return
 	}
 	for _, cmd := range a.commands() {
@@ -678,7 +687,7 @@ func (a *app) menu(cli bool, run func(id string, win *mygo.Window)) *mygo.Menu {
 				appearance("view.appearance.system", ""), appearance("view.appearance.light", "light"), appearance("view.appearance.dark", "dark"),
 				mygo.Separator(), theme("view.theme.mayoi", ""), theme("view.theme.matrix", themeMatrix), theme("view.theme.claude", themeClaude),
 				theme("view.theme.qoder", themeQoder), theme("view.theme.grokbot", themeGrokBot), theme("view.theme.cursor", themeCursor),
-				theme("view.theme.purplegold", themePurpleGold), theme("view.theme.pumpkin", themePumpkin),
+				theme("view.theme.islandsdark", themeIslandsDark), theme("view.theme.purplegold", themePurpleGold), theme("view.theme.pumpkin", themePumpkin),
 				theme("view.theme.witchsbrew", themeWitchsBrew), theme("view.theme.bloodmoon", themeBloodMoon),
 			}},
 			{Label: locales.MenuLanguage(), Submenu: languages}, mygo.Separator(),
@@ -686,7 +695,7 @@ func (a *app) menu(cli bool, run func(id string, win *mygo.Window)) *mygo.Menu {
 		}},
 		{Label: locales.MenuGo(), Submenu: []*mygo.MenuItem{
 			item("go.quickOpen"), item("go.commands"), item("go.symbol"), item("go.line"), item("go.bracket"), mygo.Separator(),
-			item("go.definition"), item("go.hover"), mygo.Separator(),
+			item("go.definition"), item("go.hover"), item("go.back"), item("go.forward"), mygo.Separator(),
 			item("go.nextTab"), item("go.prevTab"), mygo.Separator(),
 			item("go.nextProject"), item("go.prevProject"),
 		}},
@@ -744,7 +753,10 @@ func (a *app) terminalFocused(c *ui.Context) bool {
 func (a *app) shortcuts(c *ui.Context) {
 	// ⌃R, unless a terminal has the keyboard: shells search their history
 	// with it. Vim's normal mode redoes with it.
-	if !a.terminalFocused(c) && !a.vimTakesCtrl(c) && !a.keyBound(ui.Ctrl, ui.KeyR) && c.Shortcut(ui.Ctrl, ui.KeyR) {
+	// On Windows and Linux the IDEA look has Recent Files at Ctrl+E, of
+	// IDEA's keymap, which the menus' keys take instead, so ⌃R stays
+	// macOS's alone.
+	if (!ideaLayout || macKeys()) && !a.terminalFocused(c) && !a.vimTakesCtrl(c) && !a.keyBound(ui.Ctrl, ui.KeyR) && c.Shortcut(ui.Ctrl, ui.KeyR) {
 		a.openRecentPicker()
 	}
 	// ⌘1…9, Alt+1…9 on Windows and Linux, shows a tab of the column, as in

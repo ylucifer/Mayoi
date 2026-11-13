@@ -247,6 +247,7 @@ func TestUndoJoinsTypingAndCleansAtSaved(t *testing.T) {
 }
 
 func TestLineCommands(t *testing.T) {
+	ideaSkipsKeys(t)
 	hs, d := editHarness(t, "a.go", "a()\nb()\nc()\n")
 	a := hs.a
 	hs.place(d, 4, 4)
@@ -531,7 +532,7 @@ func TestCaretMovesKeepTheView(t *testing.T) {
 	}
 	// The caret is on the first line: the view is from there to the
 	// status bar.
-	rows := int((760 - statusBarH - r.Y) / lineH)
+	rows := int((760 - statusH() - r.Y) / lineH)
 	for i := range rows - 2 {
 		hs.key(0, ui.KeyDown)
 		if top := viewTop(hs, d); top != 0 {

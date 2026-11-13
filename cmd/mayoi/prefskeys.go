@@ -166,7 +166,7 @@ func defaultAccel(cmd command) string {
 	if cmd.accel != "" {
 		return cmd.accel
 	}
-	return platformAccel(cmd.id, viewKeys[cmd.id])
+	return platformAccel(cmd.id, viewAccel(cmd.id))
 }
 
 // rows are the commands of a's window with their keys.

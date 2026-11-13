@@ -106,7 +106,7 @@ func TestShotDiffInteractions(t *testing.T) {
 		hs.shot(name + "-split")
 		// The pointer over a change's arrow.
 		from, to := v.hunkRows(1)
-		y := titleBarH + tabStripH + crumbsH + editorPadY + float32(v.tops[from]+v.tops[to])/2*a.font.lineH - v.scroll.Y
+		y := titleH() + tabH() + crumbH() + editorPadY + float32(v.tops[from]+v.tops[to])/2*a.font.lineH - v.scroll.Y
 		hs.tt.Move(a.window.SidebarWidth+v.viewW/2, y)
 		hs.settle()
 		hs.shot(name + "-arrow")

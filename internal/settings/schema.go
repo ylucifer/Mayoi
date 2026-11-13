@@ -60,7 +60,7 @@ type Field struct {
 // Schema is every preference, in the order the settings window shows
 // them.
 var Schema = []Field{
-	{Key: "theme", Category: CatAppearance, Kind: KindEnum, Options: []string{"", "matrix", "claude", "qoder", "grokbot", "cursor", "purplegold", "pumpkin", "witchsbrew", "bloodmoon"}},
+	{Key: "theme", Category: CatAppearance, Kind: KindEnum, Options: []string{"", "matrix", "claude", "qoder", "grokbot", "cursor", "islandsdark", "purplegold", "pumpkin", "witchsbrew", "bloodmoon"}},
 	{Key: "appearance", Category: CatAppearance, Kind: KindEnum, Options: []string{"", "light", "dark"}},
 	{Key: "zoomLevel", Category: CatAppearance, Kind: KindNumber, Min: MinZoomLevel, Max: MaxZoomLevel, Step: 0.5},
 	{Key: "sidebarRight", Category: CatAppearance, Kind: KindBool},
@@ -76,6 +76,7 @@ var Schema = []Field{
 	{Key: "fontFeatures", Category: CatFonts, Kind: KindList},
 
 	{Key: "autoSave", Category: CatEditor, Kind: KindBool, Folder: true},
+	{Key: "writable", Category: CatEditor, Kind: KindBool, Folder: true},
 	{Key: "wordWrap", Category: CatEditor, Kind: KindBool, Folder: true},
 	{Key: "tabSize", Category: CatEditor, Kind: KindNumber, Min: 1, Max: 8, Step: 1},
 	{Key: "editorAgentContext", Category: CatEditor, Kind: KindBool},

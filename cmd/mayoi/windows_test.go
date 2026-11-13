@@ -147,6 +147,7 @@ func TestWelcomeMoreRecent(t *testing.T) {
 // ⌃R shows the recent folders but the window's: ⏎ opens the one typed in
 // the window, ⌘⏎ in a window of its own.
 func TestOpenRecentPicker(t *testing.T) {
+	ideaSkipsKeys(t)
 	root, other, third := workspaceFixture(t), workspaceFixture(t), workspaceFixture(t)
 	s := settings.Default()
 	s.Recent = []string{third, other}

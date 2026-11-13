@@ -145,7 +145,7 @@ func (a *app) diffPaneUI(c *ui.Context, v *diffView) {
 	v.split = a.splits(v, v.viewW)
 	l := a.diffGeometry(v, v.split, v.viewW)
 	var card *commitCard
-	if v.commit != nil {
+	if v.showsCommitCard() {
 		card = a.layOutCommitCard(c, v, cardWidth(v.viewW))
 		v.commit.lines = card.lines
 	}

@@ -45,6 +45,10 @@ var otherAccels = map[string]string{
 // platformAccel is a command's accelerator on the system: on Windows and
 // Linux its own there, or Control for Command.
 func platformAccel(id, accel string) string {
+	// The IDEA look's own keymap, ours: idea_keys.go has it.
+	if o, ok := ideaAccel(id); ok {
+		return o
+	}
 	if macKeys() {
 		return accel
 	}
@@ -125,7 +129,7 @@ func (a *app) commandCaps(cmd command) []string {
 	}
 	accel := a.menuAccel(cmd)
 	if accel == "" && cmd.accel == "" {
-		accel = platformAccel(cmd.id, viewKeys[cmd.id])
+		accel = platformAccel(cmd.id, viewAccel(cmd.id))
 	}
 	return accelCaps(accel, macKeys())
 }

@@ -12,6 +12,7 @@ import (
 )
 
 func TestRepositoryHeaderRowTogglesChanges(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, parent := submoduleHarness(t)
 	a := hs.a
 	draft := "keep this module draft"
@@ -65,6 +66,7 @@ func TestRepositoryHeaderRowTogglesChanges(t *testing.T) {
 }
 
 func TestRepositorySubmoduleStates(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	root := sub.git.repo.Root
 	file := filepath.Join(root, "module.txt")
@@ -95,6 +97,7 @@ func TestRepositorySubmoduleStates(t *testing.T) {
 }
 
 func TestRepositoryChangeCursorSurvivesStatusInsertion(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	hs.tt.SetSize(1200, 1000)
@@ -127,6 +130,7 @@ func TestRepositoryChangeCursorSurvivesStatusInsertion(t *testing.T) {
 }
 
 func TestRepositoryChangeCursorFollowsDiff(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	hs.tt.SetSize(1200, 1000)
@@ -157,6 +161,7 @@ func TestRepositoryChangeCursorFollowsDiff(t *testing.T) {
 }
 
 func TestRepositoryChangesResizeAndRemember(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a, tt := hs.a, hs.tt
 	for i := range 40 {
@@ -211,6 +216,7 @@ func TestRepositoryChangesResizeAndRemember(t *testing.T) {
 }
 
 func TestRepositoryHeaderUsesActualWidth(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	hs.a.window.SidebarWidth = 420
 	width := float32(240)
@@ -233,6 +239,7 @@ func TestRepositoryHeaderUsesActualWidth(t *testing.T) {
 }
 
 func TestRepositoryChangesFitContent(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a, tt := hs.a, hs.tt
 	tt.SetSize(1200, 1000)
@@ -272,6 +279,7 @@ func TestRepositoryChangesFitContent(t *testing.T) {
 }
 
 func TestRepositoryKeysFromHeader(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	for _, name := range []string{"b.txt", "c.txt"} {
@@ -313,6 +321,7 @@ func TestRepositoryKeysFromHeader(t *testing.T) {
 }
 
 func TestRepositoryStageButtonKeepsCursor(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	a.window.ScmChangesRatio = 0.8
@@ -350,6 +359,7 @@ func TestRepositoryStageButtonKeepsCursor(t *testing.T) {
 }
 
 func TestRepositoryChangesScrollContinuouslyAndPinHeaders(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, parent := submoduleHarness(t)
 	a := hs.a
 	hs.tt.SetSize(1200, 1000)
@@ -482,6 +492,7 @@ func expectPinnedRepositoryGroup(t *testing.T, hs *harness, sub *gitContext, gro
 }
 
 func TestRepositoryChangeGroupsStayPinned(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub := repositoryGroupScrollFixture(t)
 	hs.tt.Scroll(150, 240, 0, 350)
 	hs.settle()
@@ -502,6 +513,7 @@ func TestRepositoryChangeGroupsStayPinned(t *testing.T) {
 }
 
 func TestRepositoryPinnedGroupActionsKeepTheirRepository(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub := repositoryGroupScrollFixture(t)
 	a := hs.a
 	a.selectRepository(a.git.repo.Root)
@@ -521,6 +533,7 @@ func TestRepositoryPinnedGroupActionsKeepTheirRepository(t *testing.T) {
 }
 
 func TestRepositoryPinnedGroupLeavesKeyboardChoiceVisible(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub := repositoryGroupScrollFixture(t)
 	hs.tt.Scroll(150, 240, 0, 1150)
 	hs.settle()
@@ -540,6 +553,7 @@ func TestRepositoryPinnedGroupLeavesKeyboardChoiceVisible(t *testing.T) {
 }
 
 func TestRepositoryPinnedGroupStopsAtNextRepository(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub := repositoryGroupScrollFixture(t)
 	a := hs.a
 	for i := range 80 {

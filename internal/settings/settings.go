@@ -126,6 +126,12 @@ type Prefs struct {
 	// AutoSave saves changed files a moment after an edit, and as the
 	// keyboard leaves them.
 	AutoSave bool `json:"autoSave"`
+	// Writable is what lets the person edit the files of a project. It
+	// is false, so Mayoi opens read-only for reading and review, and
+	// only the projects whose file of preferences turns it on take
+	// edits. The switch of the toolbar writes it to the project's own
+	// .mayoi/settings.json.
+	Writable bool `json:"writable,omitempty"`
 	// WordWrap wraps long lines at the edge of the editor, rather than
 	// scrolling sideways to them. A tab may choose otherwise, until this
 	// changes: Settings.WrapGen counts its changes.
@@ -198,6 +204,8 @@ type Prefs struct {
 	// "bloodmoon" for Blood Moon, which are always dark, "claude" for Claude, "qoder" for Qoder,
 	// "grokbot" for Grok Bot or "cursor" for Cursor, light or dark as
 	// Appearance is, or "" for Mayoi's own.
+	// "islandsdark" is Islands Dark, ours, always dark after PyCharm's
+	// Islands.
 	Theme string `json:"theme,omitempty"`
 	// SidebarRight puts the sidebar right of the editors, rather than left.
 	SidebarRight bool `json:"sidebarRight,omitempty"`
@@ -409,6 +417,13 @@ type Layout struct {
 	// ScmChangesRatio is the share of the multi-repository view for changes.
 	// Zero fits the changes to their content, up to half the view.
 	ScmChangesRatio float32 `json:"scmChangesRatio,omitempty"`
+	// ScmTab is the tab of the source control sidebar that shows: ""
+	// the changes, "history" the commits of the branch.
+	ScmTab string `json:"scmTab,omitempty"`
+	// ScmHistoryRatio is the share of the history tab's height for its
+	// commits. Zero fits the files of the commit chosen to their
+	// content, up to half the tab.
+	ScmHistoryRatio float32 `json:"scmHistoryRatio,omitempty"`
 }
 
 // DefaultLayout is the layout of a first launch.
@@ -1038,7 +1053,7 @@ func (s *Settings) OnPrefsWritten(fn func()) {
 // projects on the rail, by folders of this machine, and the hc to run
 // with its environment, which may hold secrets and runs as a terminal
 // opens, and the folders of Claude Code of this machine.
-var unsynced = []string{"scmRepositoryOpen", "scmRemotes", "syncIgnored", "projectTabStyle", "terminalBackendHcPath", "terminalBackendHcEnv", "agentSessionsClaudeDirs"}
+var unsynced = []string{"scmRepositoryOpen", "scmRemotes", "syncIgnored", "projectTabStyle", "terminalBackendHcPath", "terminalBackendHcEnv", "agentSessionsClaudeDirs", "writable"}
 
 // PrefKeys are the keys of the preferences in the settings' file.
 var PrefKeys = func() []string {

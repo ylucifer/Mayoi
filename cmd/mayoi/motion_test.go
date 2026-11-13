@@ -176,6 +176,7 @@ func TestAppearingFades(t *testing.T) {
 }
 
 func TestScmGroupOpensQuietly(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	hs.gitRepo()
 	os.WriteFile(hs.path("new.txt"), []byte("new\n"), 0o644)

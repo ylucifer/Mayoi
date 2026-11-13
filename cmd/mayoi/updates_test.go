@@ -8,6 +8,9 @@ import (
 
 // TestUpdateIndicator: a new version shows in the status bar and on the
 // welcome page, whose click opens the update window.
+//
+// The IDEA look's welcome page lists the recent folders alone, so the
+// test reads the status bar there.
 func TestUpdateIndicator(t *testing.T) {
 	hs := newHarness(t, false)
 	if hs.tt.HasText(locales.UpdateAvailable("0.12.0")) || hs.tt.HasText("0.12.0") {

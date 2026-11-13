@@ -1340,6 +1340,9 @@ func alwaysDark(theme string) bool {
 		return true
 	}
 	switch theme {
+	// Islands Dark is ours: idea_theme.go holds it.
+	case themeIslandsDark:
+		return true
 	case themeMatrix, themePurpleGold, themePumpkin, themeWitchsBrew, themeBloodMoon:
 		return true
 	}
@@ -1371,6 +1374,9 @@ func paletteFor(theme string, dark bool) *palette {
 		return cursorDarkPal
 	case theme == themeCursor:
 		return cursorLightPal
+	// Islands Dark is ours: idea_theme.go holds it.
+	case theme == themeIslandsDark:
+		return islandsDarkPal
 	case theme == themePurpleGold:
 		return purpleGoldPal
 	case theme == themePumpkin:

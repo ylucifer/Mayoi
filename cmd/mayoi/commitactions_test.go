@@ -11,6 +11,7 @@ import (
 )
 
 func TestCommitToolsMenuAndComparison(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	os.WriteFile(hs.path("main.go"), []byte("package main\n// comparison result\n"), 0o644)

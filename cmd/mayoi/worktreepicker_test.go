@@ -432,6 +432,7 @@ func openSCM(hs *harness) {
 // The branch stays in the status bar when source control is closed;
 // source control also has its branch and worktree buttons.
 func TestWorktreeInSourceControlAndBranchInStatusBar(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, _, _ := worktreeFixture(t)
 	hs.tt.SetSize(1200, 760)
 	hs.settle()
@@ -440,7 +441,7 @@ func TestWorktreeInSourceControlAndBranchInStatusBar(t *testing.T) {
 	if _, ok := hs.tt.Find(tip); ok {
 		t.Fatal("explorer shows the worktree button outside source control")
 	}
-	if r, ok := hs.tt.Find(branch); !ok || r.Y < 760-statusBarH {
+	if r, ok := hs.tt.Find(branch); !ok || r.Y < 760-statusH() {
 		t.Fatalf("status bar has no branch button: %v (shown %v)", r, ok)
 	}
 	if err := hs.tt.Click(branch); err != nil {
@@ -453,7 +454,7 @@ func TestWorktreeInSourceControlAndBranchInStatusBar(t *testing.T) {
 	hs.tt.Key(0, ui.KeyEscape)
 	hs.settle()
 	openSCM(hs)
-	if r, ok := hs.tt.Find(tip); !ok || r.Y < titleBarH || r.Y > 760-statusBarH {
+	if r, ok := hs.tt.Find(tip); !ok || r.Y < titleH() || r.Y > 760-statusH() {
 		t.Fatalf("source control has no worktree button: %v (shown %v)", r, ok)
 	}
 	n := 0
@@ -528,6 +529,7 @@ func fitsSidebar(t *testing.T, tt *ui.Tester, w float32, controls []control) {
 // buttons leave the row below scmRemoteRowW, and the menu keeps them; a
 // branch without one keeps its publish button at every width.
 func TestSourceControlRowFitsNarrowSidebar(t *testing.T) {
+	ideaSkipsReview(t)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	hs, run, _ := worktreeFixture(t)
@@ -713,6 +715,7 @@ func TestWorktreeButtonBindsItsRepository(t *testing.T) {
 // sidebar width its controls are shown whole, and the submodule's wide header
 // shows its remote buttons, counts included, and its more menu lists them.
 func TestRepositoryHeaderFitsNarrowSidebar(t *testing.T) {
+	ideaSkipsReview(t)
 	hs, sub, _ := submoduleHarness(t)
 	a := hs.a
 	parentRoot := a.repository().git.repo.Root

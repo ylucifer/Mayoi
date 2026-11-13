@@ -604,7 +604,7 @@ func TestAgentContextGrowingCard(t *testing.T) {
 	check(area.Y + area.H)
 	tt.SetSize(1000, 500)
 	hs.settle()
-	check(500 - statusBarH)
+	check(500 - statusH())
 	if d.reviewSource.width > maxNoteBoxW {
 		t.Fatal("card exceeded its maximum width")
 	}

@@ -40,7 +40,7 @@ func Skipped(name string) bool {
 // skippedNames are the directories the index of files leaves out: build
 // output and dependencies, and those the tree hides.
 var skippedNames = []string{"node_modules", ".next", ".turbo", ".cache", "__pycache__", ".venv", "target", ".gradle",
-	".git", ".DS_Store", ".hg", ".svn", "Thumbs.db"}
+	".dart_tool", ".git", ".DS_Store", ".hg", ".svn", "Thumbs.db"}
 
 // Tree is the file tree of a folder. Its methods run on the main thread,
 // except where they say otherwise; it reads directories in the background

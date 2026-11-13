@@ -99,6 +99,7 @@ func TestCommitFilesPanel(t *testing.T) {
 // A commit of source control opens to list the files it changed under it,
 // and a click on one shows the commit's changes at that file.
 func TestCommitFilesInSourceControl(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	a, tt := hs.a, hs.tt

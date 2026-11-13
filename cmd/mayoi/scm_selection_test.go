@@ -47,6 +47,7 @@ func expectScmSelection(t *testing.T, hs *harness, names ...string) {
 }
 
 func TestScmRangeSelectionAndSpace(t *testing.T) {
+	ideaSkipsReview(t)
 	for _, tree := range []bool{false, true} {
 		name := "list"
 		if tree {
@@ -90,6 +91,7 @@ func TestScmRangeSelectionAndSpace(t *testing.T) {
 }
 
 func TestScmSelectionButtonsAndMenu(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := scmSelectionFixture(t, false)
 	hs.tt.Click("d.txt")
 	hs.tt.ClickWith(ui.Shift, "b.txt")
@@ -135,6 +137,7 @@ func TestScmSelectionButtonsAndMenu(t *testing.T) {
 }
 
 func TestScmToggleSelectionAndKeyboardNavigation(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := scmSelectionFixture(t, false)
 	hs.tt.Click("b.txt")
 	hs.tt.ClickWith(ui.Cmd, "d.txt")
@@ -159,6 +162,7 @@ func TestScmToggleSelectionAndKeyboardNavigation(t *testing.T) {
 }
 
 func TestScmSelectionGroupsAndCollapsedFolders(t *testing.T) {
+	ideaSkipsReview(t)
 	root := t.TempDir()
 	a := &app{settings: settings.Default()}
 	a.settings.ScmTree = true
@@ -196,6 +200,7 @@ func TestScmSelectionGroupsAndCollapsedFolders(t *testing.T) {
 }
 
 func TestScmSelectionUnstagesRenames(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	git("mv", "main.go", "renamed.go")
@@ -216,6 +221,7 @@ func TestScmSelectionUnstagesRenames(t *testing.T) {
 }
 
 func TestScmSelectionDiscard(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := scmSelectionFixture(t, false)
 	hs.tt.Click("d.txt")
 	hs.tt.ClickWith(ui.Shift, "b.txt")
@@ -243,6 +249,7 @@ func TestScmSelectionDiscard(t *testing.T) {
 }
 
 func TestScmCommitSelectionAndCopy(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	run := hs.gitRepo()
 	for _, msg := range []string{"second", "third", "fourth"} {

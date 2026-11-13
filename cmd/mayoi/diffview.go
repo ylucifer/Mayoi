@@ -331,10 +331,16 @@ type diffView struct {
 	commit *commitDiff
 	// tree is the panel of the files of a commit's tab, beside it.
 	tree commitTree
+	// only is the one file the diff shows: a path, as compared against
+	// base, or against either for any; nil for every file the status or
+	// the commit lists.
+	only *diffTarget
 
 	// rows are the rows of the files as they show, and tops where each
 	// starts, in lines, and after the last, the lines of all. starts are
 	// the first rows of each hunk, and heads the headers of each file.
+	// A diff of one file alone has no header: heads names where its lines
+	// start there.
 	rows          []diffRow
 	tops          []int
 	starts, heads []int
@@ -460,6 +466,12 @@ func (t *diffTarget) matches(f *diffFile) bool {
 	return f.path == t.path && (t.any || f.base == t.base)
 }
 
+// like reports whether two targets name the same file against the same
+// base: the one a diff that shows it alone is opened for.
+func (t *diffTarget) like(o *diffTarget) bool {
+	return t != nil && o != nil && t.path == o.path && t.any == o.any && (t.any || t.base == o.base)
+}
+
 // diffBuild is what the rows of a diff were laid out for.
 type diffBuild struct {
 	gen               int
@@ -538,6 +550,13 @@ func (v *diffView) name() string {
 		return filepath.Base(v.files[0].path) + " ↔ " + filepath.Base(v.files[0].peerPath)
 	}
 	if c := v.commit; c != nil {
+		if v.only != nil {
+			name := filepath.Base(v.only.path)
+			if c.from == "" {
+				return name + " · " + git.ShortHash(c.hash)
+			}
+			return name
+		}
 		if c.pr != nil {
 			return c.pr.name()
 		}
@@ -549,19 +568,55 @@ func (v *diffView) name() string {
 		}
 		return locales.DiffCommitName(git.ShortHash(c.hash))
 	}
+	if v.only != nil {
+		return filepath.Base(v.only.path)
+	}
 	return locales.DiffChangesName()
+}
+
+// onePath is the path of the one file a diff shows, when it shows one:
+// the file it was opened for, or the only file of those listed, or the
+// left of a comparison of two files; "" when it shows several files.
+func (v *diffView) onePath() string {
+	if v.only != nil {
+		return v.only.path
+	}
+	if len(v.files) == 1 {
+		return v.files[0].path
+	}
+	return ""
+}
+
+// activeOnePath is the path of the one file the tab shown diffs, when it
+// shows one file; "" when it shows several or none.
+func (a *app) activeOnePath() string {
+	if t := a.activeTab(); t != nil && t.diff != nil {
+		return t.diff.onePath()
+	}
+	return ""
 }
 
 // same reports whether two diffs show the same changes: both those of
 // the work tree, or of one commit.
+// The one file each was opened for counts too, when they name the same.
 func (v *diffView) same(o *diffView) bool {
 	if v.repoRoot != o.repoRoot {
+		return false
+	}
+	if !v.only.like(o.only) {
 		return false
 	}
 	if v.commit == nil || o.commit == nil {
 		return v.commit == nil && o.commit == nil
 	}
 	return v.commit.key() == o.commit.key()
+}
+
+// showsCommitCard reports whether a diff shows the card of its commit at
+// the top: a commit's diff of every file does, but a diff of one file
+// starts with that file's header instead.
+func (v *diffView) showsCommitCard() bool {
+	return v.commit != nil && v.only == nil
 }
 
 // stop lets go of the highlighters and the editors of the sides edited.
@@ -804,6 +859,66 @@ func (a *app) previewCommit(c git.Commit, roots ...string) *diffView {
 	return v
 }
 
+// fileDiffTab returns the place of a column's tab that shows the one
+// file target names, -1 when none has one.
+func (a *app) fileDiffTab(target *diffTarget, root string) (*column, int) {
+	for _, col := range a.cols {
+		if col.locked {
+			continue
+		}
+		for i, t := range col.tabs {
+			if t.diff != nil && t.diff.only.like(target) && a.diffBelongs(t.diff, root) {
+				return col, i
+			}
+		}
+	}
+	return nil, -1
+}
+
+// showFileDiff shows one file's changes in a tab of its own, made after
+// the tab shown of the column that has the keyboard when no tab shows
+// the file against its base already, and returns its diff.
+func (a *app) showFileDiff(target diffTarget, focus bool, roots ...string) *diffView {
+	root := a.diffRoot(roots)
+	if col, i := a.fileDiffTab(&target, root); col != nil {
+		a.activate(col, i, focus)
+		return col.tabs[i].diff
+	}
+	col := a.fileColumn()
+	at := min(col.active+1, len(col.tabs))
+	v := newDiffView(parseDiffLayout(a.settings.DiffLayout))
+	v.repoRoot = root
+	v.only = &target
+	// The file shows whole: its lines are where the view starts.
+	v.reveal = &diffTarget{path: target.path, base: target.base, any: target.any}
+	a.addTab(col, at, &colTab{diff: v})
+	a.activate(col, at, focus)
+	a.rememberTabs()
+	return v
+}
+
+// showCommitFileDiff shows a commit's changes of one file in a tab of
+// its own, made after the tab shown of the column that has the keyboard
+// when no tab shows it already, and returns its diff.
+func (a *app) showCommitFileDiff(c git.Commit, path string, focus bool, roots ...string) *diffView {
+	root := a.diffRoot(roots)
+	target := &diffTarget{path: path, base: diffCommit}
+	if col, i := a.fileDiffTab(target, root); col != nil && col.tabs[i].diff.commit != nil && col.tabs[i].diff.commit.key() == c.Hash {
+		a.activate(col, i, focus)
+		return col.tabs[i].diff
+	}
+	col := a.fileColumn()
+	at := min(col.active+1, len(col.tabs))
+	v := newCommitView(parseDiffLayout(a.settings.DiffLayout), c.Hash, c)
+	v.repoRoot = root
+	v.only = target
+	v.reveal = &diffTarget{path: path, any: true}
+	a.addTab(col, at, &colTab{diff: v})
+	a.activate(col, at, focus)
+	a.rememberTabs()
+	return v
+}
+
 // diffDoc returns the open document of a file of a diff, whose text is
 // the work tree's side, nil when it is not open or the file's changes
 // are those staged.
@@ -830,6 +945,8 @@ func (a *app) diffPeerDoc(f *diffFile) *document {
 
 // listDiffFiles has a diff show the files the status lists now, staged
 // and not, keeping what it read of those it had.
+// A diff opened for one file lists that file alone, as the base it was
+// opened for compares it.
 func (a *app) listDiffFiles(v *diffView) {
 	if v.commit != nil {
 		a.listCommitFiles(v)
@@ -858,6 +975,19 @@ func (a *app) listDiffFiles(v *diffView) {
 	}
 	slices.SortFunc(rest, func(x, y listed) int { return strings.Compare(x.e.Path, y.e.Path) })
 	es = append(es, rest...)
+	if v.only != nil {
+		es = slices.DeleteFunc(es, func(l listed) bool { return l.e.Path != v.only.path })
+		// The status lists a file staged and not as one entry each; the
+		// diff of the file alone shows it once.
+		seen := map[string]bool{}
+		es = slices.DeleteFunc(es, func(l listed) bool {
+			if seen[l.e.Path] {
+				return true
+			}
+			seen[l.e.Path] = true
+			return false
+		})
+	}
 	// The files listed before, by path and whether staged.
 	type fileKey struct {
 		path   string
@@ -888,6 +1018,14 @@ func (a *app) listDiffFiles(v *diffView) {
 		f.group = l.group
 		f.setEntry(l.e)
 		v.files = append(v.files, f)
+	}
+	if v.only != nil && !v.only.any {
+		for _, f := range v.files {
+			f.base = v.only.base
+			if f.base != diffStaged {
+				f.letter = f.entry.Letter()
+			}
+		}
 	}
 	for _, f := range old {
 		f.stop()
@@ -928,6 +1066,9 @@ func (a *app) listCommitFiles(v *diffView) {
 			cm.info, cm.files = info, files
 			v.files = make([]*diffFile, 0, len(files))
 			for _, e := range commitEntries(files) {
+				if v.only != nil && e.Path != v.only.path {
+					continue
+				}
 				f := &diffFile{path: e.Path, base: diffCommit, group: groupCommits, letter: e.X, gitStale: true}
 				f.repoRoot = v.repoRoot
 				f.entry = e
@@ -1089,7 +1230,8 @@ func (a *app) refreshDiffFile(v *diffView, f *diffFile) bool {
 				}
 				new.text, new.ok = read(hash, path)
 			default:
-				old.text, old.ok = read("HEAD", path)
+				// HEAD as it was holds a file renamed since at where it was.
+				old.text, old.ok = read("HEAD", orig)
 			}
 			if base == diffStaged {
 				new.text, new.ok = read("", path)
@@ -1289,8 +1431,8 @@ func (a *app) layoutRows(v *diffView, l diffGeometry) {
 		v.rows = append(v.rows, diffRow{kind: kind, file: file, old: -1, new: -1, hunk: -1, peer: -1, gap: -1, h: 1, label: label})
 	}
 	reveal := -1
-	if cm := v.commit; cm != nil && len(v.files) > 0 {
-		v.rows = append(v.rows, diffRow{kind: rowCommit, old: -1, new: -1, hunk: -1, peer: -1, gap: -1, h: max(cm.lines, 3)})
+	if v.showsCommitCard() && len(v.files) > 0 {
+		v.rows = append(v.rows, diffRow{kind: rowCommit, old: -1, new: -1, hunk: -1, peer: -1, gap: -1, h: max(v.commit.lines, 3)})
 	}
 	for i, f := range v.files {
 		if v.commit != nil {
@@ -1312,8 +1454,12 @@ func (a *app) layoutRows(v *diffView, l diffGeometry) {
 			reveal = len(v.rows)
 		}
 		v.heads = append(v.heads, len(v.rows))
-		plain(rowFile, i, "")
-		if f.folded {
+		// A diff of one file alone names the file in its tab's breadcrumbs:
+		// its own header would only say it again over the lines.
+		if v.only == nil {
+			plain(rowFile, i, "")
+		}
+		if f.folded && v.only == nil {
 			continue
 		}
 		note := ""
@@ -1560,7 +1706,8 @@ func (v *diffView) focusRowAt(i int) int {
 // at the top of the view, or pushed up by the end of its file. It
 // returns -1 when no header shows so.
 func (v *diffView) stickyHeader(lineH float32) (int, float32) {
-	if len(v.rows) == 0 || len(v.tops) <= len(v.rows) {
+	// A diff of one file alone draws no header over its lines.
+	if v.only != nil || len(v.rows) == 0 || len(v.tops) <= len(v.rows) {
 		return -1, 0
 	}
 	top := v.rowAt(v.scroll.Y, lineH)
@@ -1892,7 +2039,8 @@ func endOfDiffMessage(step int) string {
 // or the previous one for a step of -1. At the ends of its files it says
 // where it is, and jumps no further.
 func (v *diffView) stepFile(step int) {
-	if len(v.heads) == 0 {
+	// A diff of one file alone has no other file to go to.
+	if v.only != nil || len(v.heads) == 0 {
 		return
 	}
 	v.boundary = nil
@@ -2362,7 +2510,10 @@ func (a *app) diffButtons(c *ui.Context, t *colTab) {
 	p := a.pal
 	v := t.diff
 	button := func(icon *ui.SVG, label string, on bool) ui.Element {
-		b := ui.ButtonBase(c.Key(label)).Height(crumbsH-4).Padding(0, 6).Radius(4).Shrink(0).
+		// The buttons are wider and taller than the row's text, with the
+		// icons at the size of IDEA's toolbars and room about them in the
+		// band, so they take a click easily.
+		b := ui.ButtonBase(c.Key(label)).Height(crumbH()-4).Padding(0, 7).Radius(4).Shrink(0).
 			AlignItems(ui.Center).Label(label).Tooltip(label)
 		switch {
 		case on:
@@ -2372,7 +2523,7 @@ func (a *app) diffButtons(c *ui.Context, t *colTab) {
 		}
 		b.Transition(hoverFade)
 		pressPose(b)
-		b.Children(func() { ui.Icon(c, icon).FontSize(13).TextColor(p.muted) })
+		b.Children(func() { ui.Icon(c, icon).FontSize(16).TextColor(p.muted) })
 		return b
 	}
 	act := func(icon *ui.SVG, label string, fn func()) {
@@ -2381,15 +2532,19 @@ func (a *app) diffButtons(c *ui.Context, t *colTab) {
 		}
 	}
 	a.reviewSendButton(c)
-	if v.commit != nil {
+	// A diff of one file alone has no panel of files to toggle.
+	if v.commit != nil && v.only == nil {
 		if button(iconListTree, a.withKey(locales.DiffToggleCommitFiles(), "git.toggleCommitFiles"), a.window.CommitFilesOpen).Clicked() {
 			a.post(a.toggleCommitFiles)
 		}
 	}
 	act(iconArrowUp, locales.DiffPrevChange(), func() { v.stepHunk(-1, a.crossesDiff()) })
 	act(iconArrowDown, locales.DiffNextChange(), func() { v.stepHunk(1, a.crossesDiff()) })
-	act(iconChevronLeft, locales.DiffPrevFile(), func() { v.stepFile(-1) })
-	act(iconChevronRight, locales.DiffNextFile(), func() { v.stepFile(1) })
+	// A diff of one file alone has no other file to go to.
+	if v.only == nil {
+		act(iconChevronLeft, locales.DiffPrevFile(), func() { v.stepFile(-1) })
+		act(iconChevronRight, locales.DiffNextFile(), func() { v.stepFile(1) })
+	}
 	if button(iconUnfold, locales.DiffShowFullFiles(), v.full).Clicked() {
 		a.post(func() { a.setDiffFull(v, !v.full) })
 	}

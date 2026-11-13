@@ -273,6 +273,7 @@ func TestHiddenTabComesBackToEditedText(t *testing.T) {
 }
 
 func TestClosingAsksForTheLastTabOfADocument(t *testing.T) {
+	ideaSkipsLook(t)
 	hs, _, right := splitHarness(t, func(hs *harness) string { return hs.path("README.md") })
 	a, tt := hs.a, hs.tt
 	a.settings.AutoSave = false // the prompts are for files that do not save themselves

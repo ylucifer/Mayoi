@@ -335,9 +335,12 @@ func settingsPath() string {
 func main() {
 	mygo.App.SetName("Mayoi")
 	keyRepeat()
+	hideConsole()
 	// MAYOI_DATA_DIR keeps the settings and window state elsewhere, such as
 	// scripts/dev.sh's Mayoi-dev, so a development app leaves Mayoi's alone.
-	if dir := os.Getenv("MAYOI_DATA_DIR"); dir != "" {
+	// A data folder beside the executable makes the app portable: its data
+	// travels with it, instead of the user profile's. portable.go has it.
+	if dir := dataDir(); dir != "" {
 		mygo.App.SetPath(mygo.PathUserData, dir)
 	}
 	// A development build signed in to the same account keeps its theme,
@@ -521,6 +524,14 @@ func argPaths(args []string, wd string) []string {
 // open in them.
 func (m *mayoi) launch(paths []string) {
 	folders, files := splitPaths(paths)
+	if ideaLayout && len(folders) == 0 {
+		// The IDEA look's start: the welcome page alone, with the recent
+		// folders, instead of the windows of the last session. It lives
+		// in idea_launch.go, ours alone; upstream's switch below stays
+		// as it is, its case of no folders out of reach behind this one.
+		m.ideaLaunch(files)
+		return
+	}
 	switch {
 	case m.s.ProjectTabs:
 		// Every project of the last session, in the rail's order, the one

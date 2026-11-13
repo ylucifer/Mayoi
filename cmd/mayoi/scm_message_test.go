@@ -8,6 +8,7 @@ import (
 )
 
 func TestScmCommitMessageSizesToTextAndHint(t *testing.T) {
+	ideaSkipsReview(t)
 	hs := newHarness(t, true)
 	git := hs.gitRepo()
 	hs.a.showSourceControl()

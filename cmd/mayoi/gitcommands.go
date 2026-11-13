@@ -56,6 +56,7 @@ func (a *app) chooseScmFile(f *diffFile) {
 func (a *app) scmActionEntries(r scmRow) []git.Entry  { return a.repository().scmActionEntries(r) }
 func (a *app) toggleStaged(r scmRow)                  { a.repository().toggleStaged(r) }
 func (a *app) stage(paths ...string)                  { a.repository().stage(paths...) }
+func (a *app) unstage(paths ...string)                { a.repository().unstage(paths...) }
 func (a *app) stageAll()                              { a.repository().stageAll() }
 func (a *app) discard(es ...git.Entry)                { a.repository().discard(es...) }
 func (a *app) startAmend()                            { a.repository().startAmend() }

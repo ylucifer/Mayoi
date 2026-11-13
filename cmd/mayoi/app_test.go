@@ -213,6 +213,9 @@ func newHarness(t testing.TB, dark bool) *harness {
 	// The tests open Markdown as text, the editor they drive, in case
 	// markdownMode's default changes.
 	s.MarkdownMode = ""
+	// The tests edit as a project whose switch is on: what a project that
+	// is not writable takes is writable_test.go's to say.
+	s.Writable = true
 	w := s.NewWindow()
 	w.Folder = root
 	h := &fakeHost{folder: root}
@@ -308,6 +311,9 @@ func (hs *harness) busy() (running, queued bool) {
 			running = true
 		}
 	}
+	// The definitions index of the IDEA look walks in a goroutine of its
+	// own, and draws the status bar as it goes: a settle waits for it too.
+	running = running || hs.a.navWalking()
 	hs.a.mu.Lock()
 	n := len(hs.a.queue)
 	hs.a.mu.Unlock()
@@ -378,6 +384,7 @@ func TestStatusBarDropsTheLeastNeededFirst(t *testing.T) {
 // TestCommandCenterFitsNarrowWindow: the command center fits the title
 // bar, and leaves out the folder before it cuts the name short.
 func TestCommandCenterFitsNarrowWindow(t *testing.T) {
+	ideaSkipsLook(t)
 	hs := newHarness(t, true)
 	hs.a.openFile(hs.path("main.go"), true)
 	folder := filepath.Base(hs.root)
@@ -913,7 +920,7 @@ func TestSplittersResize(t *testing.T) {
 	hs := newHarness(t, true)
 	a, tt := hs.a, hs.tt
 	w := a.window.SidebarWidth
-	x := w - 3 // the sidebar's right edge
+	x := stripeInset() + w - 3 // the sidebar's right edge
 	tt.Press(x, 300)
 	tt.Move(x+40, 300)
 	tt.Move(x+60, 300)
@@ -934,7 +941,7 @@ func TestSidebarOnTheRight(t *testing.T) {
 	hs.settle()
 	hs.shot("sidebar-right")
 	w := a.window.SidebarWidth
-	x := 1200 - w + 2 // the sidebar's left edge
+	x := 1200 - stripeInset() - w + 2 // the sidebar's left edge
 	tt.Press(x, 300)
 	tt.Move(x-40, 300)
 	tt.Move(x-60, 300)
@@ -1046,6 +1053,7 @@ func TestTerminalPanelAtASide(t *testing.T) {
 // Maximized, the panel takes the editors' room wherever it is, past the
 // sidebar: at the bottom too, where it is in the editors' column.
 func TestMaximizedPanelFillsTheWindow(t *testing.T) {
+	ideaSkipsLook(t)
 	if testing.Short() {
 		t.Skip("starts a shell")
 	}

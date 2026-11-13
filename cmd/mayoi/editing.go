@@ -524,6 +524,7 @@ func (a *app) swipeSideways(s *ui.ScrollState, ev ui.InputEvent) bool {
 // editorKey takes the keys of the editor that the app handles itself,
 // before its text area: they queue an edit for the next frame.
 func (a *app) editorKey(d *editor, ev ui.InputEvent) bool {
+	a.ideaMods(ev.Mods)
 	if a.swipeSideways(&d.hscroll, ev) {
 		return true
 	}
@@ -560,6 +561,12 @@ func (a *app) editorKey(d *editor, ev ui.InputEvent) bool {
 			d.cmds = append(d.cmds, a.followLiveLink)
 		}
 	}
+	// A Ctrl+Click on a word of a code file jumps to where it is declared,
+	// once the click put the caret in it. idea_nav.go has it.
+	if ev.Kind == ui.InputPointerDown && ev.Button == 0 && ev.Clicks == 1 &&
+		(ev.Mods == ui.Ctrl || ev.Mods == ui.Cmd) && !isMarkdown(d.document) {
+		d.cmds = append(d.cmds, a.ideaGoToDefinition)
+	}
 	if ev.Kind == ui.InputPointerDown && a.prefs().Vim && d.vim.mode.visual() {
 		// A click ends visual mode; a drag selects anew.
 		d.vim.lastVisual = vimVisualArea{d.vim.anchor, d.vim.cursor, d.vim.mode}
@@ -567,6 +574,23 @@ func (a *app) editorKey(d *editor, ev ui.InputEvent) bool {
 	}
 	if ev.Kind != ui.InputKeyDown {
 		return false
+	}
+	// A project that is not writable takes no edit of the hand: the keys
+	// that would edit it do nothing, while the ones that move the caret
+	// and choose still work.
+	if !a.writable() {
+		switch {
+		case ev.Key == ui.KeyX && ev.Mods == ui.Cmd,
+			ev.Key == ui.KeyTab && (ev.Mods == 0 || ev.Mods == ui.Shift),
+			ev.Key == ui.KeyEnter && (ev.Mods == 0 || ev.Mods == ui.Shift),
+			ev.Key == ui.KeyEnter && (ev.Mods == ui.Cmd || ev.Mods == ui.Cmd|ui.Shift),
+			ev.Key == ui.KeyZ && (ev.Mods == ui.Cmd || ev.Mods == ui.Cmd|ui.Shift),
+			ev.Key == ui.KeyD && ev.Mods == ui.Cmd,
+			ev.Key == ui.KeyY && ev.Mods == ui.Ctrl && ui.Cmd == ui.Ctrl,
+			ev.Key == ui.KeyUp && ev.Mods == ui.Alt|ui.Shift,
+			ev.Key == ui.KeyDown && ev.Mods == ui.Alt|ui.Shift:
+			return true
+		}
 	}
 	if ev.Key == ui.KeyEscape && ev.Mods == 0 && d.peek >= 0 {
 		d.peek = -1
@@ -578,6 +602,16 @@ func (a *app) editorKey(d *editor, ev ui.InputEvent) bool {
 	}
 	if a.prefs().Vim && a.vimKey(d, ev) {
 		return true
+	}
+	// The IDEA look rebinds a few of the editor's keys, as IDEA's keymaps
+	// have them: it lives in idea_edit.go, ours alone, and the switch
+	// below stays as upstream has it. It goes after vim's own keys, which
+	// keep ⌃D and ⌃Y for scrolling and deleting.
+	if ideaLayout {
+		if cmd, ok := ideaEditorKey(ev); ok {
+			d.cmds = append(d.cmds, cmd)
+			return true
+		}
 	}
 	var cmd func(d *editor)
 	cmdKey := ui.Cmd

@@ -44,6 +44,11 @@ type gitState struct {
 	// view, worked out for the status groupsOf.
 	groups   [groupCount][]git.Entry
 	groupsOf *git.Status
+	// view is the status in the two groups of the IDEA review, worked
+	// out for the status viewOf names: those changed, and those not
+	// tracked.
+	view   [2][]git.Entry
+	viewOf *git.Status
 	// mergeDone are the files of the command in progress that the merge
 	// view staged as resolved, by path, and mergeDoneOp the command they
 	// belong to: a list of the files in conflict has them resolved, until

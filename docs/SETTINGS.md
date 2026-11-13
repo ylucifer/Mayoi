@@ -4,6 +4,8 @@ Mayoi's preferences and keyboard shortcuts are two JSON files. You can change th
 [settings window](#the-settings-window), or edit the files with Mayoi or any other editor. Either way, the change
 applies in every window right away. You don't need to restart.
 
+> This fork's changes, including its `writable` preference, are in [IDEA_CHANGES.md](IDEA_CHANGES.md).
+
 ## Where the files are
 
 All of Mayoi's files are in one data folder:

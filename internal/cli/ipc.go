@@ -37,13 +37,32 @@ func Listen(path string) (net.Listener, error) {
 		c.Close()
 		return nil, fmt.Errorf("%s is in use", path)
 	}
-	os.Remove(path)
+	if err := removeLeftover(path); err != nil {
+		return nil, err
+	}
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
 	}
 	os.Chmod(path, 0o600)
 	return ln, nil
+}
+
+// removeLeftover removes the socket file a crashed app left at path. A
+// file just abandoned can be held a moment longer, as by an antivirus
+// finishing a scan of it, so what fails is tried again for a short
+// while.
+func removeLeftover(path string) error {
+	var err error
+	for try := 0; try < 5; try++ {
+		if try > 0 {
+			time.Sleep(100 * time.Millisecond)
+		}
+		if err = os.Remove(path); err == nil || os.IsNotExist(err) {
+			return nil
+		}
+	}
+	return fmt.Errorf("removing the socket a crashed app left at %s: %w", path, err)
 }
 
 // Serve answers each request of ln with handle, which calls reply once,

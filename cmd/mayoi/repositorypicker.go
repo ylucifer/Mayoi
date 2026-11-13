@@ -99,7 +99,7 @@ func (a *app) repositoryPickerView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := a.dialogBack(c)
 		back.Children(func() {
-			box := a.floating(c, ui.Column(c).Width(560).MaxWidthPercent(92).Margin(titleBarH+8, 0, 0, 0).Radius(10), true).Clip().Role(ui.RoleDialog).Label(locales.RepositorySelect())
+			box := a.floating(c, ui.Column(c).Width(560).MaxWidthPercent(92).Margin(titleH()+8, 0, 0, 0).Radius(10), true).Clip().Role(ui.RoleDialog).Label(locales.RepositorySelect())
 			box.Children(func() {
 				ui.Row(c).Padding(10, 14).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 					in := a.textKeys(ui.TextInputBase(c.Key("repository-input"), &pick.query)).Grow(1).FontSize(14).AutoFocus().Placeholder(locales.RepositorySelect()).Label(locales.RepositorySelect())
@@ -163,6 +163,13 @@ func (a *app) repositoryPickerView(c *ui.Context) {
 // changesContext keeps file selection separate from the history/panel state.
 // The canonical scmState is always the one used by panel commands and reads.
 func (a *gitContext) changesContext() *gitContext {
+	if ideaLayout {
+		// The review keeps the changes of a repository in a state of
+		// their own, however many repositories there are: each tab keeps
+		// its list, its choice and its folders closed, and the canonical
+		// scmState is the history's. idea_scm.go has it, ours alone.
+		return a.ideaChangesContext()
+	}
 	if len(a.app.repositories.contexts) < 2 {
 		return a
 	}

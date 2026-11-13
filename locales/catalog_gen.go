@@ -812,6 +812,16 @@ func (msgs Messages) ThemeAboutGrokBot() string {
 	return Catalog.Format(msgs.locale, "themeAboutGrokBot", nil)
 }
 
+// ThemeAboutIslandsDark says "PyCharm's Islands: dark islands on a charcoal frame"
+// in the language the app shows.
+func ThemeAboutIslandsDark() string { return In(i18n.Locale()).ThemeAboutIslandsDark() }
+
+// ThemeAboutIslandsDark says "PyCharm's Islands: dark islands on a charcoal frame"
+// in the language of msgs.
+func (msgs Messages) ThemeAboutIslandsDark() string {
+	return Catalog.Format(msgs.locale, "themeAboutIslandsDark", nil)
+}
+
 // ThemeAboutMatrix says "Green code in steel, with the White Rabbit"
 // in the language the app shows.
 func ThemeAboutMatrix() string { return In(i18n.Locale()).ThemeAboutMatrix() }
@@ -2686,6 +2696,16 @@ func (msgs Messages) CmdGitWriteMessage() string {
 	return Catalog.Format(msgs.locale, "cmdGitWriteMessage", nil)
 }
 
+// CmdGoBack says "Back"
+// in the language the app shows.
+func CmdGoBack() string { return In(i18n.Locale()).CmdGoBack() }
+
+// CmdGoBack says "Back"
+// in the language of msgs.
+func (msgs Messages) CmdGoBack() string {
+	return Catalog.Format(msgs.locale, "cmdGoBack", nil)
+}
+
 // CmdGoBracket says "Go to Bracket"
 // in the language the app shows.
 func CmdGoBracket() string { return In(i18n.Locale()).CmdGoBracket() }
@@ -2704,6 +2724,16 @@ func CmdGoCommands() string { return In(i18n.Locale()).CmdGoCommands() }
 // in the language of msgs.
 func (msgs Messages) CmdGoCommands() string {
 	return Catalog.Format(msgs.locale, "cmdGoCommands", nil)
+}
+
+// CmdGoForward says "Forward"
+// in the language the app shows.
+func CmdGoForward() string { return In(i18n.Locale()).CmdGoForward() }
+
+// CmdGoForward says "Forward"
+// in the language of msgs.
+func (msgs Messages) CmdGoForward() string {
+	return Catalog.Format(msgs.locale, "cmdGoForward", nil)
 }
 
 // CmdGoLine says "Go to Line…"
@@ -3374,6 +3404,16 @@ func CmdViewThemeMatrix() string { return In(i18n.Locale()).CmdViewThemeMatrix()
 // in the language of msgs.
 func (msgs Messages) CmdViewThemeMatrix() string {
 	return Catalog.Format(msgs.locale, "cmdViewThemeMatrix", nil)
+}
+
+// CmdViewThemeIslandsDark says "Islands Dark"
+// in the language the app shows.
+func CmdViewThemeIslandsDark() string { return In(i18n.Locale()).CmdViewThemeIslandsDark() }
+
+// CmdViewThemeIslandsDark says "Islands Dark"
+// in the language of msgs.
+func (msgs Messages) CmdViewThemeIslandsDark() string {
+	return Catalog.Format(msgs.locale, "cmdViewThemeIslandsDark", nil)
 }
 
 // CmdViewThemePurpleGold says "Purple Gold"
@@ -5966,6 +6006,16 @@ func GoToScope(label string) string { return In(i18n.Locale()).GoToScope(label) 
 // in the language of msgs.
 func (msgs Messages) GoToScope(label string) string {
 	return Catalog.Format(msgs.locale, "goToScope", map[string]any{"label": label})
+}
+
+// GroupChanged says "Changed"
+// in the language the app shows.
+func GroupChanged() string { return In(i18n.Locale()).GroupChanged() }
+
+// GroupChanged says "Changed"
+// in the language of msgs.
+func (msgs Messages) GroupChanged() string {
+	return Catalog.Format(msgs.locale, "groupChanged", nil)
 }
 
 // GroupChanges says "Changes"
@@ -9282,6 +9332,16 @@ func (msgs Messages) RailUntitled() string {
 	return Catalog.Format(msgs.locale, "railUntitled", nil)
 }
 
+// ReadOnlyHint says "This project is read-only. Turn on writable at the top right to edit."
+// in the language the app shows.
+func ReadOnlyHint() string { return In(i18n.Locale()).ReadOnlyHint() }
+
+// ReadOnlyHint says "This project is read-only. Turn on writable at the top right to edit."
+// in the language of msgs.
+func (msgs Messages) ReadOnlyHint() string {
+	return Catalog.Format(msgs.locale, "readOnlyHint", nil)
+}
+
 // RebaseButton says "Rebase"
 // in the language the app shows.
 func RebaseButton() string { return In(i18n.Locale()).RebaseButton() }
@@ -10916,6 +10976,16 @@ func (msgs Messages) ScmResizeChanges() string {
 	return Catalog.Format(msgs.locale, "scmResizeChanges", nil)
 }
 
+// ScmResizeHistory says "Resize Commits and Files"
+// in the language the app shows.
+func ScmResizeHistory() string { return In(i18n.Locale()).ScmResizeHistory() }
+
+// ScmResizeHistory says "Resize Commits and Files"
+// in the language of msgs.
+func (msgs Messages) ScmResizeHistory() string {
+	return Catalog.Format(msgs.locale, "scmResizeHistory", nil)
+}
+
 // ScmRevealInExplorer says "Reveal in Explorer"
 // in the language the app shows.
 func ScmRevealInExplorer() string { return In(i18n.Locale()).ScmRevealInExplorer() }
@@ -11154,6 +11224,46 @@ func ScmHideCommitFiles() string { return In(i18n.Locale()).ScmHideCommitFiles()
 // in the language of msgs.
 func (msgs Messages) ScmHideCommitFiles() string {
 	return Catalog.Format(msgs.locale, "scmHideCommitFiles", nil)
+}
+
+// ScmChooseCommit says "Choose a commit above to see the files it changed."
+// in the language the app shows.
+func ScmChooseCommit() string { return In(i18n.Locale()).ScmChooseCommit() }
+
+// ScmChooseCommit says "Choose a commit above to see the files it changed."
+// in the language of msgs.
+func (msgs Messages) ScmChooseCommit() string {
+	return Catalog.Format(msgs.locale, "scmChooseCommit", nil)
+}
+
+// ScmTabChanges says "Changes"
+// in the language the app shows.
+func ScmTabChanges() string { return In(i18n.Locale()).ScmTabChanges() }
+
+// ScmTabChanges says "Changes"
+// in the language of msgs.
+func (msgs Messages) ScmTabChanges() string {
+	return Catalog.Format(msgs.locale, "scmTabChanges", nil)
+}
+
+// ScmTabHistory says "History"
+// in the language the app shows.
+func ScmTabHistory() string { return In(i18n.Locale()).ScmTabHistory() }
+
+// ScmTabHistory says "History"
+// in the language of msgs.
+func (msgs Messages) ScmTabHistory() string {
+	return Catalog.Format(msgs.locale, "scmTabHistory", nil)
+}
+
+// ScmViewAsList says "View as List"
+// in the language the app shows.
+func ScmViewAsList() string { return In(i18n.Locale()).ScmViewAsList() }
+
+// ScmViewAsList says "View as List"
+// in the language of msgs.
+func (msgs Messages) ScmViewAsList() string {
+	return Catalog.Format(msgs.locale, "scmViewAsList", nil)
 }
 
 // ScmWriteMessage says "Write the Message with AI"
@@ -13420,6 +13530,26 @@ func (msgs Messages) WorktreeTypeToCreate() string {
 	return Catalog.Format(msgs.locale, "worktreeTypeToCreate", nil)
 }
 
+// WritableOff says "Read-only — click to make it writable"
+// in the language the app shows.
+func WritableOff() string { return In(i18n.Locale()).WritableOff() }
+
+// WritableOff says "Read-only — click to make it writable"
+// in the language of msgs.
+func (msgs Messages) WritableOff() string {
+	return Catalog.Format(msgs.locale, "writableOff", nil)
+}
+
+// WritableOn says "Writable — click to make it read-only"
+// in the language the app shows.
+func WritableOn() string { return In(i18n.Locale()).WritableOn() }
+
+// WritableOn says "Writable — click to make it read-only"
+// in the language of msgs.
+func (msgs Messages) WritableOn() string {
+	return Catalog.Format(msgs.locale, "writableOn", nil)
+}
+
 // WriteMessageFirst says "Write a commit message first."
 // in the language the app shows.
 func WriteMessageFirst() string { return In(i18n.Locale()).WriteMessageFirst() }
@@ -14080,11 +14210,11 @@ func (msgs Messages) PrefTitleTheme() string {
 	return Catalog.Format(msgs.locale, "prefTitleTheme", nil)
 }
 
-// PrefDescTheme says "The colors of every window. The Matrix, Purple Gold and the Halloween themes are always dark."
+// PrefDescTheme says "The colors of every window. The Matrix, Islands Dark, Purple Gold and the Halloween themes are always dark."
 // in the language the app shows.
 func PrefDescTheme() string { return In(i18n.Locale()).PrefDescTheme() }
 
-// PrefDescTheme says "The colors of every window. The Matrix, Purple Gold and the Halloween themes are always dark."
+// PrefDescTheme says "The colors of every window. The Matrix, Islands Dark, Purple Gold and the Halloween themes are always dark."
 // in the language of msgs.
 func (msgs Messages) PrefDescTheme() string {
 	return Catalog.Format(msgs.locale, "prefDescTheme", nil)
@@ -14392,6 +14522,26 @@ func PrefDescTabSize() string { return In(i18n.Locale()).PrefDescTabSize() }
 // in the language of msgs.
 func (msgs Messages) PrefDescTabSize() string {
 	return Catalog.Format(msgs.locale, "prefDescTabSize", nil)
+}
+
+// PrefTitleWritable says "Writable"
+// in the language the app shows.
+func PrefTitleWritable() string { return In(i18n.Locale()).PrefTitleWritable() }
+
+// PrefTitleWritable says "Writable"
+// in the language of msgs.
+func (msgs Messages) PrefTitleWritable() string {
+	return Catalog.Format(msgs.locale, "prefTitleWritable", nil)
+}
+
+// PrefDescWritable says "Lets the files of this project be edited by hand. Without it Mayoi opens the project read-only, for reading and review."
+// in the language the app shows.
+func PrefDescWritable() string { return In(i18n.Locale()).PrefDescWritable() }
+
+// PrefDescWritable says "Lets the files of this project be edited by hand. Without it Mayoi opens the project read-only, for reading and review."
+// in the language of msgs.
+func (msgs Messages) PrefDescWritable() string {
+	return Catalog.Format(msgs.locale, "prefDescWritable", nil)
 }
 
 // PrefTitleEditorAgentContext says "Collect Agent Context"
@@ -15188,6 +15338,16 @@ func PrefOptThemeCursor() string { return In(i18n.Locale()).PrefOptThemeCursor()
 // in the language of msgs.
 func (msgs Messages) PrefOptThemeCursor() string {
 	return Catalog.Format(msgs.locale, "prefOptThemeCursor", nil)
+}
+
+// PrefOptThemeIslandsdark says "Islands Dark"
+// in the language the app shows.
+func PrefOptThemeIslandsdark() string { return In(i18n.Locale()).PrefOptThemeIslandsdark() }
+
+// PrefOptThemeIslandsdark says "Islands Dark"
+// in the language of msgs.
+func (msgs Messages) PrefOptThemeIslandsdark() string {
+	return Catalog.Format(msgs.locale, "prefOptThemeIslandsdark", nil)
 }
 
 // PrefOptThemePurplegold says "Purple Gold"

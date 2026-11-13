@@ -31,6 +31,15 @@ func (a *app) sidebar(c *ui.Context) {
 	pluginView := a.root != "" && a.pluginSidebarView() != ""
 	sb.Children(func() {
 		ui.Row(c).Height(34).Padding(0, 6, 0, 8).Gap(2).AlignItems(ui.Center).Children(func() {
+			// The tool window's header, as IDEA's is: its title at the left
+			// and its actions at the right; the views it may show are the
+			// stripe's buttons at the window's edge. It lives in
+			// idea_view.go, ours alone, and the upstream row below stays as
+			// it is.
+			if ideaLayout {
+				a.ideaSidebarHeader(c, scm, search, hovered)
+				return
+			}
 			if a.root != "" {
 				a.sidebarSwitch(c, iconFiles, a.withKey(locales.SidebarExplorer(), "view.explorer"), !scm && !search && !sessions && !pluginView, 0, a.showExplorer)
 				a.sidebarSwitch(c, iconSearch, a.withKey(locales.SidebarSearch(), "edit.findInFiles"), search, 0, func() { a.showSearch(false) })
@@ -264,6 +273,11 @@ func (a *app) fileTree(c *ui.Context) {
 	}
 	chosen := a.explorerChoice()
 	wasCompact := a.explorer.compact
+	// A file folded under another, as a js under its ts, shows when the
+	// row it folds under opens: revealing it opens that row.
+	if under := a.explorer.nestedUnder[a.selectInTree]; under != "" {
+		a.files.Open.Add(under)
+	}
 	a.explorer = a.explorerRows()
 	view := a.explorer
 	children := view.children
@@ -707,6 +721,9 @@ func (a *app) revealInTree(path string) {
 }
 
 func (a *app) askNewEntry(dir string, folder bool) {
+	if a.guardWritable() {
+		return
+	}
 	title := locales.NewFileTitle()
 	if folder {
 		title = locales.NewFolderTitle()
@@ -754,6 +771,9 @@ func hasSlash(name string) bool {
 }
 
 func (a *app) askRename(path string) {
+	if a.guardWritable() {
+		return
+	}
 	a.prompt = &prompt{title: locales.RenameTitle(), hint: a.relOrPath(path), value: filepath.Base(path), done: func(name string) string {
 		name = strings.TrimSpace(name)
 		if name == "" || hasSlash(name) {
@@ -850,6 +870,9 @@ func (a *app) trashLabel() string {
 }
 
 func (a *app) trash(path string) {
+	if a.guardWritable() {
+		return
+	}
 	if remote.Is(path) {
 		a.present(&confirm{title: locales.DeleteQuestion(filepath.Base(path)),
 			message: locales.DeleteRemoteDetail(remote.HostOf(path)),

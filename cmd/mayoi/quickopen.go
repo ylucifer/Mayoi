@@ -166,6 +166,7 @@ func (a *app) quickOpenView(c *ui.Context) {
 			name = inDir(a.root, files[q.results[i].Index])
 		}
 		q.open = false
+		a.navJump()
 		if side {
 			a.openFileToSide(name)
 		} else {
@@ -180,7 +181,7 @@ func (a *app) quickOpenView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := a.dialogBack(c)
 		back.Children(func() {
-			box := a.floating(c, ui.Column(c).Width(600).MaxWidthPercent(92).Margin(titleBarH+8, 0, 0, 0).Radius(10), true).Clip()
+			box := a.floating(c, ui.Column(c).Width(600).MaxWidthPercent(92).Margin(titleH()+8, 0, 0, 0).Radius(10), true).Clip()
 			shake(c, box, q.shook)
 			box.
 				Role(ui.RoleDialog).Label(locales.QuickOpenLabel())
@@ -207,6 +208,7 @@ func (a *app) quickOpenView(c *ui.Context) {
 						if isLine {
 							if line > 0 {
 								q.open = false
+								a.navJump()
 								a.goToLine(line, col)
 							} else {
 								q.shook = c.Now()
@@ -460,6 +462,7 @@ func (a *app) quickSymbols(c *ui.Context, query string) {
 			return
 		}
 		q.open = false
+		a.navJump()
 		if d := a.activeEditor(); d != nil {
 			sym := syms[q.results[i].Index]
 			a.editActive(func(d *editor) {
@@ -473,7 +476,7 @@ func (a *app) quickSymbols(c *ui.Context, query string) {
 	ui.Overlay(c, func() {
 		back := a.dialogBack(c)
 		back.Children(func() {
-			box := a.floating(c, ui.Column(c).Width(600).MaxWidthPercent(92).Margin(titleBarH+8, 0, 0, 0).Radius(10), true).Clip()
+			box := a.floating(c, ui.Column(c).Width(600).MaxWidthPercent(92).Margin(titleH()+8, 0, 0, 0).Radius(10), true).Clip()
 			shake(c, box, q.shook)
 			box.
 				Role(ui.RoleDialog).Label(locales.SymbolLabel())
